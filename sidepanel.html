@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TabStitch</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 100%;
+    min-width: 280px;
+    max-height: 100vh;
+    overflow-y: auto;
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: #f5f7fa;
+    color: #2d3436;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    padding: 8px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header h1 { font-size: 13px; font-weight: 700; }
+  .header p { font-size: 11px; opacity: 0.9; }
+
+  .container { padding: 12px 14px; }
+
+  .section {
+    background: #fff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #2d3436;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eee;
+  }
+  .section-title .icon { font-size: 16px; }
+  .section-title .count {
+    background: #667eea;
+    color: #fff;
+    font-size: 11px;
+    padding: 1px 8px;
+    border-radius: 20px;
+    margin-left: auto;
+  }
+  .section-title .chevron {
+    font-size: 11px;
+    color: #b2bec3;
+    margin-left: 8px;
+    transition: transform 0.2s;
+  }
+  .section-title.collapsed .chevron { transform: rotate(-90deg); }
+  .section-content {
+    overflow: hidden;
+    transition: max-height 0.25s ease-out;
+    max-height: 2000px;
+  }
+  .section-content.collapsed {
+    max-height: 0;
+  }
+
+  /* Tab group card */
+  .ws-card {
+    background: #f9f9ff;
+    border: 1px solid #e8e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .ws-name {
+    font-weight: 600;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    flex-wrap: wrap;
+  }
+  .ws-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .ws-tabs { font-size: 12px; color: #636e72; }
+  .ws-tab-item {
+    padding: 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ws-tab-more { color: #a29bfe; font-style: italic; }
+
+  .ws-export-btn {
+    font-size: 11px;
+    padding: 3px 8px;
+    border: 1px solid #667eea;
+    border-radius: 5px;
+    background: #fff;
+    color: #667eea;
+    cursor: pointer;
+    font-weight: 600;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .ws-export-btn:hover { background: #667eea; color: #fff; }
+
+  .dup-section { background: #fff7f0; border-color: #ffe5d0; }
+  .dup-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    font-size: 12px;
+    border-bottom: 1px dashed #eee;
+  }
+  .dup-item:last-child { border-bottom: none; }
+  .dup-url { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #636e72; }
+  .dup-count { background: #e17055; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 10px; flex-shrink: 0; }
+
+  /* Tab list */
+  .tab-list { max-height: 200px; overflow-y: auto; }
+  .tab-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    margin-bottom: 3px;
+    transition: background 0.15s;
+  }
+  .tab-item:hover { background: #f0f0ff; }
+  .tab-favicon { width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0; }
+  .tab-label {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    min-width: 0;
+  }
+  .tab-id {
+    background: #dfe6e9;
+    color: #2d3436;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Buttons */
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+  }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: #667eea; color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #5a4fcf; }
+  .btn-success { background: #00b894; color: #fff; }
+  .btn-success:hover:not(:disabled) { background: #00a383; }
+  .btn-danger { background: #e17055; color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: #d35a3f; }
+  .btn-outline { background: #fff; color: #667eea; border: 1px solid #667eea; }
+  .btn-outline:hover:not(:disabled) { background: #f0f0ff; }
+  .btn-warn { background: #f39c12; color: #fff; }
+  .btn-warn:hover:not(:disabled) { background: #e08e0b; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-block { width: 100%; }
+
+  /* Actions */
+  .action-item {
+    background: #fff;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .action-item.done { opacity: 0.5; }
+  .action-item.done .action-title { text-decoration: line-through; }
+  .action-type {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
+  .action-type.move { background: #dfe6e9; }
+  .action-type.close { background: #fab1a0; }
+  .action-type.newgroup { background: #a8e6cf; }
+  .action-info { flex: 1; min-width: 0; }
+  .action-title {
+    font-size: 12px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .action-detail { font-size: 11px; color: #636e72; margin-top: 2px; }
+  .action-reason { font-size: 11px; color: #a29bfe; margin-top: 2px; font-style: italic; }
+
+  /* Status */
+  .status {
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+  .status.info { background: #dfe6e9; color: #2d3436; }
+  .status.success { background: #c8f7dc; color: #00694d; }
+  .status.warn { background: #ffe5d0; color: #b3421a; }
+  .status.error { background: #fab1a0; color: #8a2117; }
+
+  .empty {
+    text-align: center;
+    padding: 20px;
+    color: #b2bec3;
+    font-size: 12px;
+  }
+
+  /* Loader */
+  .loader {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid #ddd;
+    border-top-color: #667eea;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Settings */
+  .settings-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    cursor: pointer;
+    font-size: 13px;
+    color: #667eea;
+    font-weight: 600;
+  }
+  .settings-panel {
+    background: #f9f9ff;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 8px;
+    border: 1px solid #e8e8f0;
+  }
+  .settings-row { margin-bottom: 10px; }
+  .settings-row:last-child { margin-bottom: 0; }
+  .settings-row label {
+    display: block;
+    font-size: 11px;
+    color: #636e72;
+    margin-bottom: 4px;
+  }
+  .settings-row input, .settings-row select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #dfe6e9;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  .settings-row input:focus, .settings-row select:focus {
+    outline: none;
+    border-color: #667eea;
+  }
+  .settings-row .help-link {
+    font-size: 10px;
+    color: #667eea;
+    text-decoration: none;
+    margin-left: 6px;
+  }
+  .settings-row .help-link:hover { text-decoration: underline; }
+
+  .api-status {
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    display: inline-block;
+    margin-top: 6px;
+  }
+  .api-status.ok { background: #c8f7dc; color: #00694d; }
+  .api-status.missing { background: #ffe5d0; color: #b3421a; }
+
+  .config-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .config-actions .btn { flex: 1; }
+
+  /* Step indicator */
+  .steps {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .step-pill {
+    flex: 1;
+    text-align: center;
+    padding: 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #dfe6e9;
+    color: #636e72;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .step-pill:hover { background: #b2bec3; color: #2d3436; }
+  .step-pill.active { background: #667eea; color: #fff; }
+  .step-pill.active:hover { background: #5a4fcf; }
+  .step-pill.done { background: #00b894; color: #fff; }
+  .step-pill.done:hover { background: #00a383; }
+
+  .hidden { display: none !important; }
+
+  /* Import dialog */
+  .import-dialog {
+    background: #fff;
+    border: 2px solid #f39c12;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .import-dialog h3 {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    color: #f39c12;
+  }
+  .import-dialog .import-preview {
+    background: #f9f9ff;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin: 8px 0;
+    font-size: 12px;
+    color: #636e72;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+  .import-dialog .import-preview .url-line {
+    padding: 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .import-dialog .import-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #dfe6e9;
+    border-radius: 6px;
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .import-dialog .import-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .import-dialog .import-actions .btn { flex: 1; }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    margin: 10px 0;
+    color: #b2bec3;
+    font-size: 11px;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid #eee;
+  }
+  .divider span { padding: 0 10px; }
+
+  .footer {
+    text-align: center;
+    padding: 10px;
+    color: #b2bec3;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <p>AI 分析标签组 + 未分组标签 | 支持跨工作区迁移</p>
+</div>
+
+<div class="container">
+
+  <!-- Step indicator (clickable) -->
+  <div class="steps">
+    <div class="step-pill active" id="step1">1. 扫描标签</div>
+    <div class="step-pill" id="step2">2. AI 分析</div>
+    <div class="step-pill" id="step3">3. 执行建议</div>
+  </div>
+
+  <!-- Step 1: Scan -->
+  <div id="panel-scan">
+    <div class="section">
+      <div class="section-title collapsed" data-target="ws-content">
+        <span class="icon">📂</span> 已有标签组
+        <span class="count" id="ws-count">0</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="section-content collapsed" id="ws-content">
+        <div id="ws-list">
+          <div class="empty">点击下方按钮扫描标签</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title collapsed" data-target="tab-content">
+        <span class="icon">📑</span> 未分组标签
+        <span class="count" id="tab-count">0</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="section-content collapsed" id="tab-content">
+        <div id="tab-list-container">
+          <div class="empty">点击下方按钮扫描标签</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section dup-section hidden" id="dup-section">
+      <div class="section-title" data-target="dup-content">
+        <span class="icon">🔁</span> 重复标签
+        <span class="count" id="dup-count">0</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="section-content" id="dup-content">
+        <div id="dup-list"></div>
+        <button class="btn btn-danger btn-block btn-sm" id="btn-remove-dup" style="margin-top:10px;">
+          🗑️ 一键删除重复标签（保留一个）
+        </button>
+      </div>
+    </div>
+
+    <div id="debug-info"></div>
+
+    <button class="btn btn-primary btn-block" id="btn-scan">
+      🔍 扫描当前标签
+    </button>
+
+    <div class="divider"><span>跨工作区迁移</span></div>
+
+    <button class="btn btn-warn btn-block" id="btn-import">
+      📥 导入标签组（从剪贴板）
+    </button>
+
+    <div id="import-dialog-container"></div>
+  </div>
+
+  <!-- Step 2: AI Analysis -->
+  <div id="panel-ai" class="hidden">
+    <div class="section">
+      <div class="section-title">
+        <span class="icon">🤖</span> AI 分析
+      </div>
+
+      <button class="btn btn-success btn-block" id="btn-auto-analyze" style="margin-bottom:10px;">
+        ⚡ 一键 AI 分析
+      </button>
+
+      <div class="settings-toggle" id="debug-toggle" style="display:none;">
+        <span>🔍 调试信息（提示词 / 原始回复）</span>
+        <span id="debug-arrow">▼</span>
+      </div>
+      <div class="settings-panel hidden" id="debug-panel">
+        <div class="settings-row">
+          <label>发送给 AI 的提示词</label>
+          <textarea id="debug-prompt" rows="6" readonly style="width:100%;font-size:11px;font-family:monospace;resize:vertical;background:#f9f9ff;border:1px solid #e8e8f0;border-radius:6px;padding:8px;"></textarea>
+        </div>
+        <div class="settings-row">
+          <label>AI 原始回复</label>
+          <textarea id="debug-response" rows="8" readonly style="width:100%;font-size:11px;font-family:monospace;resize:vertical;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px;"></textarea>
+        </div>
+      </div>
+
+      <div class="settings-toggle" id="settings-toggle">
+        <span>⚙️ AI 设置</span>
+        <span id="settings-arrow">▼</span>
+      </div>
+      <div class="settings-panel hidden" id="settings-panel">
+        <div class="settings-row">
+          <label>当前配置</label>
+          <select id="config-selector">
+            <option value="new">+ 新建配置</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <label>别名（用于切换和显示）</label>
+          <input type="text" id="ai-alias" placeholder="如：我的 DeepSeek">
+        </div>
+        <div class="settings-row">
+          <label>AI 服务</label>
+          <select id="ai-provider">
+            <option value="deepseek">DeepSeek（深度求索）</option>
+            <option value="moonshot">Kimi（月之暗面）</option>
+            <option value="qwen">通义千问（Qwen）</option>
+            <option value="openai">OpenAI (GPT)</option>
+            <option value="custom">自定义（OpenAI 兼容）</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label>
+            API Key
+            <a class="help-link" id="get-key-link" href="#" target="_blank">获取 Key →</a>
+          </label>
+          <input type="password" id="ai-api-key" placeholder="sk-...">
+        </div>
+        <div class="settings-row">
+          <label>模型（预设列表）</label>
+          <select id="ai-model"></select>
+        </div>
+        <div class="settings-row">
+          <label>或手动输入模型名（覆盖上方选择）</label>
+          <input type="text" id="ai-custom-model" placeholder="如 gpt-5.4、deepseek-v3 等">
+        </div>
+        <div class="settings-row">
+          <label>API 地址（中转站填这里）</label>
+          <input type="text" id="ai-custom-url" placeholder="https://你的中转站域名（会自动补全 /v1/chat/completions）">
+        </div>
+
+        <div class="config-actions">
+          <button class="btn btn-primary btn-sm" id="btn-save-settings">💾 保存</button>
+          <button class="btn btn-danger btn-sm" id="btn-delete-config">🗑️ 删除</button>
+        </div>
+
+        <div id="api-status" class="api-status missing" style="margin-top:8px;">未配置</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3: Actions -->
+  <div id="panel-actions" class="hidden">
+    <div class="section">
+      <div class="section-title">
+        <span class="icon">🎯</span> AI 建议
+        <span class="count" id="action-count">0</span>
+      </div>
+      <div id="action-list"></div>
+    </div>
+
+    <div id="action-buttons" class="hidden">
+      <button class="btn btn-success btn-block" id="btn-execute-all" style="margin-bottom:8px;">
+        ⚡ 全部执行
+      </button>
+      <button class="btn btn-outline btn-block" id="btn-rescan">
+        🔄 重新扫描
+      </button>
+    </div>
+  </div>
+
+  <div id="status-area"></div>
+
+</div>
+
+<div class="footer">
+  TabStitch v2.6 | AI Tab Manager
+</div>
+
+<script src="sidepanel.js"></script>
+</body>
+</html>
