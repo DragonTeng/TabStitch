@@ -1,5 +1,5 @@
 // ============================================
-// TabStitch v2.6 - Sidebar Mode
+// TabStitch v2.7 - Sidebar Mode
 // AI-powered tab management: grouping, duplicate detection, cross-workspace migration
 // AI 驱动的标签管理：自动分组、重复检测、跨工作区迁移
 // ============================================
@@ -89,6 +89,47 @@ let aiConfigs = [];
 let currentConfigId = null;
 let lastPrompt = '';
 let lastRawResponse = '';
+
+// ---- Prompt Template / 提示词模板 ----
+// Placeholders: {{EXISTING_GROUPS}} and {{UNGROUPED_TABS}} will be replaced with actual data
+// 占位符: {{EXISTING_GROUPS}} 和 {{UNGROUPED_TABS}} 会被实际标签数据替换
+const DEFAULT_PROMPT_TEMPLATE = `你是一个浏览器标签管理助手。请分析以下标签信息，给出整理建议。
+
+## 已有标签组
+
+{{EXISTING_GROUPS}}
+
+## 未分组标签
+
+{{UNGROUPED_TABS}}
+
+## 请分析每个未分组标签，判断它应该：
+
+1. **合并到已有标签组** (move) — 标签内容与某个已有标签组相关
+2. **关闭** (close) — 重复标签、临时搜索页、已过时内容、无关页面
+3. **创建新标签组** (newgroup) — 多个标签属于同一新主题
+
+## 返回格式
+
+请只返回一个合法的 JSON 数组，不要包含其他文字、解释、markdown 标记或代码块。必须满足：
+- 所有字符串使用英文双引号
+- 最后一个元素后面不能有逗号
+- 数组必须完整闭合
+
+格式示例：
+[
+  {"action": "move", "tab": "T1", "workspace": "标签组名称", "reason": "简短理由"},
+  {"action": "close", "tab": "T3", "reason": "简短理由"},
+  {"action": "newgroup", "tabs": ["T5", "T6"], "workspace": "新标签组名称", "reason": "简短理由"}
+]
+
+注意：
+- "tab" 使用编号 T1, T2, T3...
+- "workspace" 必须是已有标签组名称（move）或新名称（newgroup）
+- 理由用中文
+- 优先合并到已有标签组`;
+
+let customPromptTemplate = '';
 
 function getCurrentConfig() {
   return aiConfigs.find(c => c.id === currentConfigId) || null;
@@ -243,7 +284,7 @@ function renderWorkspaces() {
           <span class="ws-dot" style="background:${color}"></span>
           ${escapeHtml(ws.title)}
           <span style="font-size:11px;color:#b2bec3;">${tabCount} 个</span>
-          <button class="ws-export-btn" onclick="exportGroup(${idx})">📤 导出</button>
+          <button class="ws-export-btn" data-export-index="${idx}">📤 导出</button>
         </div>
         <div class="ws-tabs">${tabItems}</div>
       </div>
@@ -371,8 +412,17 @@ async function removeDuplicateTabs() {
 // 2. Cross-Workspace Migration: Export/Import / 跨工作区迁移：导出/导入
 // ============================================
 
+// Event delegation for export buttons (Manifest V3 CSP blocks inline onclick)
+// 事件委托替代内联 onclick（Manifest V3 CSP 禁止内联脚本）
+document.getElementById('ws-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-export-index]');
+  if (!btn) return;
+  const idx = parseInt(btn.dataset.exportIndex, 10);
+  if (!isNaN(idx)) exportGroup(idx);
+});
+
 // Export tab group URLs to clipboard / 导出标签组 URL 到剪贴板
-window.exportGroup = async function(index) {
+async function exportGroup(index) {
   const ws = getAllWorkspaces()[index];
   if (!ws || !ws.tabs || ws.tabs.length === 0) {
     showStatus('warn', '该标签组没有标签可导出');
@@ -407,7 +457,7 @@ window.exportGroup = async function(index) {
     }
     document.body.removeChild(textarea);
   }
-};
+}
 
 // Import tab group / 导入标签组
 document.getElementById('btn-import').addEventListener('click', showImportDialog);
@@ -447,7 +497,7 @@ async function showImportDialog() {
   if (importData && importData.urls.length > 0) {
     // 显示预览
     const nameInput = importData.name || '';
-    const urlPreview = importData.urls.slice(0, 8).map((u, i) => 
+    const urlPreview = importData.urls.slice(0, 8).map((u, i) =>
       `<div class="url-line">${i + 1}. ${escapeHtml(u)}</div>`
     ).join('');
     const moreCount = importData.urls.length - 8;
@@ -503,7 +553,6 @@ async function showImportDialog() {
         return;
       }
       if (name) {
-        // 临时存储名称
         window._importGroupName = name;
       }
       doImport(urls);
@@ -545,10 +594,8 @@ async function doImport(urls) {
     }
   }
 
-  // 等待标签加载完成（短延迟）
   await new Promise(r => setTimeout(r, 500));
 
-  // 创建标签组
   if (tabIds.length > 0) {
     try {
       const groupId = await chrome.tabs.group({ tabIds: tabIds });
@@ -587,62 +634,46 @@ async function doImport(urls) {
 // ============================================
 function generatePrompt() {
   const allWs = getAllWorkspaces();
-  let prompt = `你是一个浏览器标签管理助手。请分析以下标签信息，给出整理建议。
 
-## 已有标签组
-
-`;
+  // Build existing groups section / 构建已有标签组部分
+  let groupsText = '';
   if (allWs.length === 0) {
-    prompt += '（暂无已有标签组）\n\n';
+    groupsText = '（暂无已有标签组）';
   } else {
     allWs.forEach((ws, i) => {
-      prompt += `### 标签组${i + 1}: "${ws.title}"\n`;
+      groupsText += `### 标签组${i + 1}: "${ws.title}"\n`;
       if (ws.tabs && ws.tabs.length > 0) {
-        ws.tabs.forEach(t => { prompt += `- ${t.title}\n`; });
+        ws.tabs.forEach(t => { groupsText += `- ${t.title}\n`; });
       } else {
-        prompt += '- （无标签）\n';
+        groupsText += '- （无标签）\n';
       }
-      prompt += '\n';
+      groupsText += '\n';
     });
   }
 
-  prompt += `## 未分组标签\n\n`;
+  // Build ungrouped tabs section / 构建未分组标签部分
+  let tabsText = '';
   if (scanData.ungrouped.length === 0) {
-    prompt += '（暂无未分组标签）\n';
+    tabsText = '（暂无未分组标签）';
   } else {
     scanData.ungrouped.forEach(tab => {
-      prompt += `- ${tab.labelId}: "${tab.title}" (${tab.url})\n`;
+      tabsText += `- ${tab.labelId}: "${tab.title}" (${tab.url})\n`;
     });
   }
 
-  prompt += `
-## 请分析每个未分组标签，判断它应该：
+  // Use custom template or default / 使用自定义模板或默认模板
+  const template = customPromptTemplate || DEFAULT_PROMPT_TEMPLATE;
 
-1. **合并到已有标签组** (move) — 标签内容与某个已有标签组相关
-2. **关闭** (close) — 重复标签、临时搜索页、已过时内容、无关页面
-3. **创建新标签组** (newgroup) — 多个标签属于同一新主题
-
-## 返回格式
-
-请只返回一个合法的 JSON 数组，不要包含其他文字、解释、markdown 标记或代码块。必须满足：
-- 所有字符串使用英文双引号
-- 最后一个元素后面不能有逗号
-- 数组必须完整闭合
-
-格式示例：
-[
-  {"action": "move", "tab": "T1", "workspace": "标签组名称", "reason": "简短理由"},
-  {"action": "close", "tab": "T3", "reason": "简短理由"},
-  {"action": "newgroup", "tabs": ["T5", "T6"], "workspace": "新标签组名称", "reason": "简短理由"}
-]
-
-注意：
-- "tab" 使用编号 T1, T2, T3...
-- "workspace" 必须是已有标签组名称（move）或新名称（newgroup）
-- 理由用中文
-- 优先合并到已有标签组`;
-
-  return prompt;
+  // Replace placeholders with actual data / 用实际数据替换占位符
+  if (template.includes('{{EXISTING_GROUPS}}') || template.includes('{{UNGROUPED_TABS}}')) {
+    return template
+      .replace('{{EXISTING_GROUPS}}', groupsText.trim())
+      .replace('{{UNGROUPED_TABS}}', tabsText.trim());
+  } else {
+    // If no placeholders, append data to the end
+    // 如果没有占位符，将数据追加到模板末尾
+    return template + '\n\n## 已有标签组\n\n' + groupsText + '\n## 未分组标签\n\n' + tabsText;
+  }
 }
 
 document.getElementById('btn-auto-analyze').addEventListener('click', autoAnalyze);
@@ -690,7 +721,6 @@ async function autoAnalyze() {
     showStep(3);
   } catch (err) {
     document.getElementById('debug-toggle').style.display = 'flex';
-    // 确保 debug-response 有值（callAI 内部可能已设置，这里兜底）
     if (lastRawResponse) {
       document.getElementById('debug-response').value = lastRawResponse;
     }
@@ -752,7 +782,7 @@ function repairJson(str) {
   // 去掉对象/数组末尾的逗号
   s = s.replace(/,(\s*[}\]])/g, '$1');
 
-  // 处理单引号（简单替换，可能有风险但 LLM 偶尔会用）
+  // 处理单引号
   s = s.replace(/'/g, '"');
 
   // 补齐缺失的末尾括号
@@ -766,7 +796,6 @@ function repairJson(str) {
 
 function extractObjects(str) {
   const actions = [];
-  // 匹配最外层 {...}，允许嵌套
   const regex = /\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g;
   const matches = str.match(regex) || [];
 
@@ -824,14 +853,11 @@ function validateActions(rawActions) {
 
 async function callAI(prompt, config) {
   const provider = PROVIDERS[config.provider] || PROVIDERS.custom;
-  // 如果配置了自定义 URL（中转站），优先使用；否则用预设 URL
   let url = config.customUrl ? config.customUrl : (config.provider === 'custom' ? '' : provider.url);
   if (!url) throw new Error('API 地址为空，请在设置中填写');
 
-  // 自动补全路径：如果地址没有以 /v1/chat/completions 结尾，自动补上
-  url = url.trim().replace(/\/+$/, ''); // 去掉末尾斜杠
+  url = url.trim().replace(/\/+$/, '');
   if (!url.endsWith('/v1/chat/completions')) {
-    // 如果已经有 /v1 但没有 /chat/completions
     if (url.endsWith('/v1')) {
       url += '/chat/completions';
     } else if (url.endsWith('/v1/')) {
@@ -866,16 +892,12 @@ async function callAI(prompt, config) {
     throw new Error(`网络请求失败: ${fetchErr.message}（请检查 API 地址是否正确、网络是否畅通）`);
   }
 
-  // 先读取为文本，再判断是否 JSON
   const responseText = await response.text();
 
-  // 无论后续是否报错，都先保存原始响应到调试面板
   lastRawResponse = responseText;
   try { document.getElementById('debug-response').value = responseText; } catch(e) {}
 
-  // 检测 HTML 响应（API 地址指向了网页而非接口）
   if (responseText.trimStart().startsWith('<')) {
-    // 尝试从 HTML 中提取 <title> 标签内容
     const titleMatch = responseText.match(/<title[^>]*>([^<]*)<\/title>/i);
     const pageTitle = titleMatch ? titleMatch[1].trim() : '';
     let hint = '请检查 API 地址是否包含完整路径 /v1/chat/completions';
@@ -918,23 +940,48 @@ function renderActions(actions) {
   container.innerHTML = actions.map((action, index) => {
     const type = action.action || 'move';
     const icon = icons[type] || '❓';
-    let title = '', detail = '';
+    let titleHtml = '', detail = '', tabsHtml = '';
 
     if (type === 'move') {
       const tabInfo = scanData.ungrouped.find(t => t.labelId === action.tab);
-      title = tabInfo ? tabInfo.title : `标签 ${action.tab}`;
+      const tabTitle = tabInfo ? tabInfo.title : `标签 ${action.tab}`;
+      const tabId = tabInfo ? tabInfo.tabId : null;
+      titleHtml = tabId
+        ? `<span class="action-tab-link" data-jump-tab="${tabId}" title="点击跳转到此标签页">🔗 ${escapeHtml(tabTitle)}</span>`
+        : escapeHtml(tabTitle);
       detail = `合并到 → "${action.workspace || '?'}"`;
     } else if (type === 'close') {
       const tabInfo = scanData.ungrouped.find(t => t.labelId === action.tab);
-      title = tabInfo ? tabInfo.title : `标签 ${action.tab}`;
+      const tabTitle = tabInfo ? tabInfo.title : `标签 ${action.tab}`;
+      const tabId = tabInfo ? tabInfo.tabId : null;
+      titleHtml = tabId
+        ? `<span class="action-tab-link" data-jump-tab="${tabId}" title="点击跳转到此标签页">🔗 ${escapeHtml(tabTitle)}</span>`
+        : escapeHtml(tabTitle);
       detail = '关闭此标签';
     } else if (type === 'newgroup') {
       const tabLabels = action.tabs || [];
-      title = `创建新标签组: "${action.workspace || '新组'}"`;
-      detail = `包含: ${tabLabels.map(l => {
+      const title = `创建新标签组: "${action.workspace || '新组'}"`;
+      titleHtml = escapeHtml(title);
+
+      const tabItems = tabLabels.map(l => {
         const t = scanData.ungrouped.find(t => t.labelId === l);
-        return t ? t.title : l;
-      }).join(', ')}`;
+        const tabTitle = t ? t.title : l;
+        const tabId = t ? t.tabId : null;
+        return tabId
+          ? `<div class="action-sub-tab" data-jump-tab="${tabId}" title="点击跳转到此标签页">🔗 ${escapeHtml(tabTitle)}</div>`
+          : `<div class="action-sub-tab">${escapeHtml(tabTitle)}</div>`;
+      }).join('');
+
+      tabsHtml = `
+        <div class="action-tabs-collapse">
+          <div class="action-tabs-toggle" data-toggle-index="${index}">
+            <span class="chevron-mini">▶</span> 包含 ${tabLabels.length} 个标签（点击展开）
+          </div>
+          <div class="action-tabs-list hidden" id="action-tabs-${index}">
+            ${tabItems}
+          </div>
+        </div>
+      `;
     }
 
     const reason = action.reason ? `<div class="action-reason">理由: ${escapeHtml(action.reason)}</div>` : '';
@@ -943,11 +990,12 @@ function renderActions(actions) {
       <div class="action-item" id="action-${index}">
         <div class="action-type ${type}">${icon}</div>
         <div class="action-info">
-          <div class="action-title">${escapeHtml(title)}</div>
-          <div class="action-detail">${escapeHtml(detail)}</div>
+          <div class="action-title">${titleHtml}</div>
+          ${detail ? `<div class="action-detail">${escapeHtml(detail)}</div>` : ''}
+          ${tabsHtml}
           ${reason}
         </div>
-        <button class="btn btn-sm btn-success" onclick="executeAction(${index})">执行</button>
+        <button class="btn btn-sm btn-success" data-exec-index="${index}">执行</button>
       </div>
     `;
   }).join('');
@@ -955,12 +1003,59 @@ function renderActions(actions) {
   window._actions = actions;
 }
 
-window.executeAction = async function(index) {
+// Event delegation for action list (replaces inline onclick — Manifest V3 CSP fix)
+// 事件委托替代内联 onclick（Manifest V3 CSP 修复）
+document.getElementById('action-list').addEventListener('click', async (e) => {
+  // Execute button / 执行按钮
+  const execBtn = e.target.closest('[data-exec-index]');
+  if (execBtn) {
+    const idx = parseInt(execBtn.dataset.execIndex, 10);
+    if (!isNaN(idx)) await executeAction(idx);
+    return;
+  }
+
+  // Jump to tab / 跳转到标签页
+  const jumpEl = e.target.closest('[data-jump-tab]');
+  if (jumpEl) {
+    const tabId = parseInt(jumpEl.dataset.jumpTab, 10);
+    if (!isNaN(tabId)) await jumpToTab(tabId);
+    return;
+  }
+
+  // Toggle collapsible tab list / 切换折叠标签列表
+  const toggleEl = e.target.closest('[data-toggle-index]');
+  if (toggleEl) {
+    const idx = toggleEl.dataset.toggleIndex;
+    const list = document.getElementById('action-tabs-' + idx);
+    if (list) {
+      list.classList.toggle('hidden');
+      const chevron = toggleEl.querySelector('.chevron-mini');
+      if (chevron) chevron.textContent = list.classList.contains('hidden') ? '▶' : '▼';
+    }
+    return;
+  }
+});
+
+// Jump to a specific tab and focus its window / 跳转到指定标签页并激活其窗口
+async function jumpToTab(tabId) {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.windowId) {
+      await chrome.windows.update(tab.windowId, { focused: true });
+    }
+    await chrome.tabs.update(tabId, { active: true });
+  } catch (err) {
+    showStatus('warn', '无法跳转到此标签页：' + err.message);
+  }
+}
+
+async function executeAction(index) {
   const action = window._actions[index];
   if (!action) return;
 
   const item = document.getElementById('action-' + index);
-  const btn = item.querySelector('button');
+  const btn = item.querySelector('[data-exec-index]');
+  if (!btn) return;
   btn.innerHTML = '<span class="loader"></span>';
   btn.disabled = true;
 
@@ -977,7 +1072,7 @@ window.executeAction = async function(index) {
     btn.innerHTML = '❌';
     showStatus('error', `操作失败: ${err.message}`);
   }
-};
+}
 
 async function executeMove(action) {
   const tabId = scanData.tabMap[action.tab];
@@ -1022,7 +1117,7 @@ document.getElementById('btn-execute-all').addEventListener('click', async () =>
   for (let i = 0; i < actions.length; i++) {
     const item = document.getElementById('action-' + i);
     if (item && item.classList.contains('done')) continue;
-    try { await window.executeAction(i); success++; } catch (err) { fail++; }
+    try { await executeAction(i); success++; } catch (err) { fail++; }
   }
 
   btn.innerHTML = '⚡ 全部执行';
@@ -1080,7 +1175,6 @@ document.getElementById('ai-provider').addEventListener('change', (e) => {
     modelSelect.value = provider.defaultModel;
   }
 
-  // API 地址输入框始终显示，所有服务商都支持中转站
   const keyLink = document.getElementById('get-key-link');
   if (provider.keyUrl) { keyLink.href = provider.keyUrl; keyLink.style.display = 'inline'; }
   else { keyLink.style.display = 'none'; }
@@ -1142,14 +1236,12 @@ function fillConfigForm(config) {
     modelSelect.innerHTML = provider.models.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
   }
 
-  // 判断保存的模型是否在预设列表中
   const presetModelIds = provider.models.map(m => m.id);
   const savedModel = config.model || '';
   if (savedModel && presetModelIds.includes(savedModel)) {
     modelSelect.value = savedModel;
     document.getElementById('ai-custom-model').value = '';
   } else if (savedModel) {
-    // 模型不在预设列表中（如 gpt-5.4），填入手动输入框
     document.getElementById('ai-custom-model').value = savedModel;
   } else {
     modelSelect.value = provider.defaultModel;
@@ -1172,7 +1264,6 @@ function clearConfigForm() {
 
 function getFormValues() {
   const providerKey = document.getElementById('ai-provider').value;
-  // 手动输入的模型名优先，为空时用预设列表的选中值
   const manualModel = document.getElementById('ai-custom-model').value.trim();
   const selectModel = document.getElementById('ai-model').value;
   const model = manualModel || selectModel;
@@ -1233,6 +1324,47 @@ function updateApiStatus() {
 }
 
 // ============================================
+// Prompt Template Management / 提示词模板管理
+// ============================================
+async function loadPromptTemplate() {
+  try {
+    const stored = await chrome.storage.local.get(['tma_prompt_template']);
+    customPromptTemplate = stored.tma_prompt_template || '';
+  } catch (e) {
+    customPromptTemplate = '';
+  }
+
+  const textarea = document.getElementById('prompt-template-editor');
+  if (textarea) {
+    textarea.value = customPromptTemplate || DEFAULT_PROMPT_TEMPLATE;
+  }
+}
+
+async function savePromptTemplate() {
+  const textarea = document.getElementById('prompt-template-editor');
+  if (!textarea) return;
+
+  const value = textarea.value.trim();
+  if (value === DEFAULT_PROMPT_TEMPLATE.trim() || value === '') {
+    customPromptTemplate = '';
+    await chrome.storage.local.remove('tma_prompt_template');
+    showStatus('success', '提示词模板已重置为默认');
+  } else {
+    customPromptTemplate = value;
+    await chrome.storage.local.set({ tma_prompt_template: value });
+    showStatus('success', '提示词模板已保存');
+  }
+}
+
+function resetPromptTemplate() {
+  const textarea = document.getElementById('prompt-template-editor');
+  if (textarea) {
+    textarea.value = DEFAULT_PROMPT_TEMPLATE;
+  }
+  showStatus('info', '已恢复默认模板，点击"保存模板"生效');
+}
+
+// ============================================
 // Utility Functions / 工具函数
 // ============================================
 function showStatus(type, message) {
@@ -1272,9 +1404,28 @@ function initCollapsible() {
 document.addEventListener('DOMContentLoaded', async () => {
   initCollapsible();
   await loadAIConfigs();
+  await loadPromptTemplate();
   renderConfigSelector();
   if (currentConfigId) fillConfigForm(getCurrentConfig());
   else clearConfigForm();
   updateApiStatus();
+
+  // Prompt template panel toggle / 提示词模板面板开关
+  const templateToggle = document.getElementById('template-toggle');
+  if (templateToggle) {
+    templateToggle.addEventListener('click', () => {
+      const panel = document.getElementById('template-panel');
+      const arrow = document.getElementById('template-arrow');
+      if (panel) {
+        panel.classList.toggle('hidden');
+        if (arrow) arrow.textContent = panel.classList.contains('hidden') ? '▼' : '▲';
+      }
+    });
+  }
+  const btnSaveTemplate = document.getElementById('btn-save-template');
+  if (btnSaveTemplate) btnSaveTemplate.addEventListener('click', savePromptTemplate);
+  const btnResetTemplate = document.getElementById('btn-reset-template');
+  if (btnResetTemplate) btnResetTemplate.addEventListener('click', resetPromptTemplate);
+
   setTimeout(scanTabs, 200);
 });

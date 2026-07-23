@@ -227,6 +227,46 @@
   .action-detail { font-size: 11px; color: #636e72; margin-top: 2px; }
   .action-reason { font-size: 11px; color: #a29bfe; margin-top: 2px; font-style: italic; }
 
+  /* Clickable tab links in suggestions */
+  .action-tab-link {
+    color: #0984e3;
+    cursor: pointer;
+    text-decoration: none;
+    border-bottom: 1px dashed transparent;
+    transition: border-color 0.2s;
+  }
+  .action-tab-link:hover { border-bottom-color: #0984e3; }
+
+  /* Collapsible tab list for newgroup */
+  .action-tabs-collapse { margin-top: 4px; }
+  .action-tabs-toggle {
+    font-size: 11px;
+    color: #636e72;
+    cursor: pointer;
+    padding: 4px 0;
+    user-select: none;
+  }
+  .action-tabs-toggle:hover { color: #0984e3; }
+  .chevron-mini {
+    display: inline-block;
+    font-size: 10px;
+    margin-right: 2px;
+  }
+  .action-tabs-list {
+    margin-top: 4px;
+    padding-left: 8px;
+    border-left: 2px solid #dfe6e9;
+  }
+  .action-sub-tab {
+    font-size: 11px;
+    color: #0984e3;
+    padding: 3px 4px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+  .action-sub-tab:hover { background: #ebf5ff; text-decoration: underline; }
+
   /* Status */
   .status {
     padding: 10px 14px;
@@ -494,6 +534,21 @@
       <button class="btn btn-success btn-block" id="btn-auto-analyze" style="margin-bottom:10px;">
         ⚡ 一键 AI 分析
       </button>
+
+      <div class="settings-toggle" id="template-toggle">
+        <span>📝 提示词模板（可查看 / 修改）</span>
+        <span id="template-arrow">▼</span>
+      </div>
+      <div class="settings-panel hidden" id="template-panel">
+        <div class="settings-row">
+          <label>通用提示词模板<span style="font-size:10px;color:#b2bec3;font-weight:normal;">（{{EXISTING_GROUPS}} 和 {{UNGROUPED_TABS}} 会被实际标签数据替换）</span></label>
+          <textarea id="prompt-template-editor" rows="12" style="width:100%;font-size:11px;font-family:monospace;resize:vertical;background:#f0f4ff;border:1px solid #d0dbe8;border-radius:6px;padding:8px;line-height:1.5;"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          <button class="btn btn-success btn-sm" id="btn-save-template" style="flex:1;">💾 保存模板</button>
+          <button class="btn btn-outline btn-sm" id="btn-reset-template" style="flex:1;">↩️ 恢复默认</button>
+        </div>
+      </div>
 
       <div class="settings-toggle" id="debug-toggle" style="display:none;">
         <span>🔍 调试信息（提示词 / 原始回复）</span>
