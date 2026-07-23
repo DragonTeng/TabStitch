@@ -108,7 +108,13 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    cursor: pointer;
+    color: #0984e3;
+    transition: background 0.15s;
+    border-radius: 4px;
+    padding-left: 4px;
   }
+  .ws-tab-item:hover { background: #ebf5ff; }
   .ws-tab-more { color: #a29bfe; font-style: italic; }
 
   .ws-export-btn {
@@ -124,6 +130,35 @@
     flex-shrink: 0;
   }
   .ws-export-btn:hover { background: #667eea; color: #fff; }
+
+  /* Batch export bar / 批量导出工具栏 */
+  .ws-batch-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    background: #f0f0ff;
+    border-radius: 8px;
+    border: 1px solid #d0d0e8;
+  }
+  .ws-select-all-label {
+    font-size: 12px;
+    color: #2d3436;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    user-select: none;
+  }
+  .ws-select-all-label input { cursor: pointer; }
+  .ws-checkbox {
+    cursor: pointer;
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+  .ws-batch-bar .btn { margin-left: auto; }
 
   .dup-section { background: #fff7f0; border-color: #ffe5d0; }
   .dup-item {
@@ -148,6 +183,7 @@
     border-radius: 6px;
     margin-bottom: 3px;
     transition: background 0.15s;
+    cursor: pointer;
   }
   .tab-item:hover { background: #f0f0ff; }
   .tab-favicon { width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0; }
@@ -646,7 +682,7 @@
 </div>
 
 <div class="footer">
-  TabStitch v2.6 | AI Tab Manager
+  TabStitch v2.8 | AI Tab Manager
 </div>
 
 <script src="sidepanel.js"></script>

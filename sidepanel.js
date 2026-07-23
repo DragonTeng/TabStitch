@@ -1,7 +1,9 @@
 // ============================================
-// TabStitch v2.7 - Sidebar Mode
+// TabStitch v2.8 - Sidebar Mode
 // AI-powered tab management: grouping, duplicate detection, cross-workspace migration
 // AI 驱动的标签管理：自动分组、重复检测、跨工作区迁移
+// v2.8: Clickable scan tabs, tab count breakdown, multi-select export
+// v2.8: 扫描标签可点击跳转、计数分类说明、多选导出
 // ============================================
 
 // Set sidebar behavior: toggle sidebar on action click
@@ -191,6 +193,7 @@ async function scanTabs() {
     scanData.rawStats.totalGroups = allGroups.length;
     scanData.rawStats.groupedTabs = allTabs.filter(t => t.groupId && t.groupId !== -1).length;
     scanData.rawStats.pinnedTabs = allTabs.filter(t => t.pinned).length;
+    scanData.rawStats.internalTabs = allTabs.filter(t => isInternalUrl(t.url)).length;
 
     scanData.openGroups = allGroups.map(group => {
       const groupTabs = allTabs.filter(t => t.groupId === group.id);
@@ -267,13 +270,25 @@ function renderWorkspaces() {
     purple: '#a29bfe', cyan: '#00cec9', orange: '#ffa502'
   };
 
-  container.innerHTML = allWs.map((ws, idx) => {
+  // Batch export bar / 批量导出工具栏
+  let html = `
+    <div class="ws-batch-bar">
+      <label class="ws-select-all-label">
+        <input type="checkbox" id="ws-select-all"> 全选
+      </label>
+      <button class="btn btn-outline btn-sm" id="btn-export-selected" disabled>📤 批量导出选中</button>
+    </div>
+  `;
+
+  html += allWs.map((ws, idx) => {
     const color = colorMap[ws.color] || '#636e72';
     const tabCount = ws.tabs ? ws.tabs.length : 0;
 
     let tabItems = '';
     if (ws.tabs && ws.tabs.length > 0) {
-      tabItems = ws.tabs.slice(0, 5).map(t => `<div class="ws-tab-item">• ${escapeHtml(t.title)}</div>`).join('');
+      tabItems = ws.tabs.slice(0, 5).map(t =>
+        `<div class="ws-tab-item" data-jump-tab="${t.tabId}" title="点击跳转到此标签页">🔗 ${escapeHtml(t.title)}</div>`
+      ).join('');
       const more = ws.tabs.length - 5;
       if (more > 0) tabItems += `<div class="ws-tab-more">...还有 ${more} 个</div>`;
     }
@@ -281,6 +296,7 @@ function renderWorkspaces() {
     return `
       <div class="ws-card">
         <div class="ws-name">
+          <input type="checkbox" class="ws-checkbox" data-ws-index="${idx}">
           <span class="ws-dot" style="background:${color}"></span>
           ${escapeHtml(ws.title)}
           <span style="font-size:11px;color:#b2bec3;">${tabCount} 个</span>
@@ -290,6 +306,8 @@ function renderWorkspaces() {
       </div>
     `;
   }).join('');
+
+  container.innerHTML = html;
 }
 
 function renderUngroupedTabs() {
@@ -302,10 +320,10 @@ function renderUngroupedTabs() {
   }
 
   container.innerHTML = '<div class="tab-list">' + scanData.ungrouped.map(tab => `
-    <div class="tab-item">
+    <div class="tab-item" data-jump-tab="${tab.tabId}" title="点击跳转到此标签页">
       <span class="tab-id">${tab.labelId}</span>
       <img class="tab-favicon" src="${tab.favIconUrl || ''}" onerror="this.style.display='none'" alt="">
-      <span class="tab-label" title="${escapeHtml(tab.url)}">${escapeHtml(tab.title)}</span>
+      <span class="tab-label">${escapeHtml(tab.title)}</span>
     </div>
   `).join('') + '</div>';
 }
@@ -313,7 +331,14 @@ function renderUngroupedTabs() {
 function renderDebugInfo() {
   const el = document.getElementById('debug-info');
   if (el) {
-    el.innerHTML = `<div style="font-size:11px;color:#636e72;background:#f9f9ff;padding:8px;border-radius:6px;margin-top:8px;">总标签 ${scanData.rawStats.totalTabs} | 标签组 ${scanData.rawStats.totalGroups} | 已在组中 ${scanData.rawStats.groupedTabs}${scanData.duplicates.length > 0 ? ' | 重复 ' + scanData.duplicates.length + ' 组' : ''}</div>`;
+    const s = scanData.rawStats;
+    const ungroupedCount = s.totalTabs - s.groupedTabs - s.internalTabs;
+    el.innerHTML = `<div style="font-size:11px;color:#636e72;background:#f9f9ff;padding:8px;border-radius:6px;margin-top:8px;">
+      总标签 ${s.totalTabs} | 标签组 ${s.totalGroups} | 已在组中 ${s.groupedTabs} | 未分组 ${ungroupedCount}${s.internalTabs > 0 ? ' | 内部页面 ' + s.internalTabs : ''}${scanData.duplicates.length > 0 ? ' | 重复 ' + scanData.duplicates.length + ' 组' : ''}
+      <div style="margin-top:4px;font-size:10px;color:#b2bec3;line-height:1.5;">
+        💡 内部页面（edge://、chrome://、扩展页面等）不计入未分组标签，无法被 AI 分析或跳转。总标签 = 已在组中 + 未分组 + 内部页面。
+      </div>
+    </div>`;
   }
 }
 
@@ -412,13 +437,55 @@ async function removeDuplicateTabs() {
 // 2. Cross-Workspace Migration: Export/Import / 跨工作区迁移：导出/导入
 // ============================================
 
-// Event delegation for export buttons (Manifest V3 CSP blocks inline onclick)
-// 事件委托替代内联 onclick（Manifest V3 CSP 禁止内联脚本）
-document.getElementById('ws-list').addEventListener('click', (e) => {
+// Event delegation for ws-list: jump-to-tab, export, checkboxes, batch export
+// 事件委托：跳转标签、导出、复选框、批量导出（Manifest V3 CSP 禁止内联 onclick）
+document.getElementById('ws-list').addEventListener('click', async (e) => {
+  // Jump to tab / 跳转到标签页
+  const jumpEl = e.target.closest('[data-jump-tab]');
+  if (jumpEl) {
+    const tabId = parseInt(jumpEl.dataset.jumpTab, 10);
+    if (!isNaN(tabId)) { await jumpToTab(tabId); return; }
+  }
+
+  // Batch export button / 批量导出按钮
+  const batchBtn = e.target.closest('#btn-export-selected');
+  if (batchBtn) {
+    await exportSelectedGroups();
+    return;
+  }
+
+  // Select all checkbox / 全选复选框
+  const selectAll = e.target.closest('#ws-select-all');
+  if (selectAll) {
+    document.querySelectorAll('.ws-checkbox').forEach(cb => { cb.checked = selectAll.checked; });
+    updateBatchExportButton();
+    return;
+  }
+
+  // Individual checkbox / 单个复选框
+  const checkbox = e.target.closest('.ws-checkbox');
+  if (checkbox) {
+    updateBatchExportButton();
+    return;
+  }
+
+  // Single export button / 单个导出按钮
   const btn = e.target.closest('[data-export-index]');
-  if (!btn) return;
-  const idx = parseInt(btn.dataset.exportIndex, 10);
-  if (!isNaN(idx)) exportGroup(idx);
+  if (btn) {
+    const idx = parseInt(btn.dataset.exportIndex, 10);
+    if (!isNaN(idx)) await exportGroup(idx);
+    return;
+  }
+});
+
+// Event delegation for ungrouped tab list: jump-to-tab
+// 未分组标签列表事件委托：跳转标签页
+document.getElementById('tab-list-container').addEventListener('click', async (e) => {
+  const jumpEl = e.target.closest('[data-jump-tab]');
+  if (jumpEl) {
+    const tabId = parseInt(jumpEl.dataset.jumpTab, 10);
+    if (!isNaN(tabId)) await jumpToTab(tabId);
+  }
 });
 
 // Export tab group URLs to clipboard / 导出标签组 URL 到剪贴板
@@ -459,6 +526,72 @@ async function exportGroup(index) {
   }
 }
 
+// Update batch export button state / 更新批量导出按钮状态
+function updateBatchExportButton() {
+  const checked = document.querySelectorAll('.ws-checkbox:checked');
+  const btn = document.getElementById('btn-export-selected');
+  if (btn) {
+    btn.disabled = checked.length === 0;
+    btn.textContent = checked.length > 0
+      ? `📤 批量导出选中 (${checked.length})`
+      : '📤 批量导出选中';
+  }
+  // Update select-all checkbox state / 更新全选复选框状态
+  const selectAll = document.getElementById('ws-select-all');
+  if (selectAll) {
+    const allBoxes = document.querySelectorAll('.ws-checkbox');
+    selectAll.checked = allBoxes.length > 0 && checked.length === allBoxes.length;
+  }
+}
+
+// Export multiple selected groups to clipboard / 批量导出选中的标签组到剪贴板
+async function exportSelectedGroups() {
+  const checkboxes = document.querySelectorAll('.ws-checkbox:checked');
+  if (checkboxes.length === 0) return;
+
+  const indices = Array.from(checkboxes).map(cb => parseInt(cb.dataset.wsIndex, 10));
+  const allWs = getAllWorkspaces();
+
+  const exportData = indices.map(idx => {
+    const ws = allWs[idx];
+    if (!ws || !ws.tabs) return null;
+    return {
+      name: ws.title,
+      color: ws.color,
+      urls: ws.tabs.map(t => t.url),
+      exportedAt: new Date().toISOString()
+    };
+  }).filter(d => d !== null);
+
+  if (exportData.length === 0) {
+    showStatus('warn', '选中的标签组没有标签可导出');
+    return;
+  }
+
+  const jsonStr = JSON.stringify(exportData, null, 2);
+  const totalTabs = exportData.reduce((sum, d) => sum + d.urls.length, 0);
+
+  try {
+    await navigator.clipboard.writeText(jsonStr);
+    showStatus('success', `已导出 ${exportData.length} 个标签组（共 ${totalTabs} 个标签）到剪贴板。切换到目标工作区后点击"📥 导入标签组"即可导入。`);
+  } catch (e) {
+    // Fallback: use textarea / 备用方案：用 textarea
+    const textarea = document.createElement('textarea');
+    textarea.value = jsonStr;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      document.execCommand('copy');
+      showStatus('success', `已导出 ${exportData.length} 个标签组（共 ${totalTabs} 个标签）到剪贴板。`);
+    } catch (err) {
+      showStatus('error', '复制到剪贴板失败: ' + err.message);
+    }
+    document.body.removeChild(textarea);
+  }
+}
+
 // Import tab group / 导入标签组
 document.getElementById('btn-import').addEventListener('click', showImportDialog);
 
@@ -478,7 +611,15 @@ async function showImportDialog() {
   if (clipboardText) {
     try {
       const parsed = JSON.parse(clipboardText);
-      if (parsed.urls && Array.isArray(parsed.urls)) {
+      if (Array.isArray(parsed)) {
+        // Multi-group export format (v2.8+) / 多标签组导出格式
+        importData = parsed.filter(g => g.urls && Array.isArray(g.urls));
+        if (importData.length === 0) {
+          parseError = '剪贴板中的数组不包含有效的标签组数据';
+          importData = null;
+        }
+      } else if (parsed.urls && Array.isArray(parsed.urls)) {
+        // Single group export format / 单标签组导出格式
         importData = parsed;
       } else {
         parseError = '剪贴板内容不是有效的导出数据';
@@ -494,7 +635,30 @@ async function showImportDialog() {
     }
   }
 
-  if (importData && importData.urls.length > 0) {
+  if (importData && Array.isArray(importData) && importData.length > 0) {
+    // Multi-group import / 多标签组导入
+    const totalUrls = importData.reduce((sum, g) => sum + g.urls.length, 0);
+    const groupPreview = importData.map((g, i) =>
+      `<div class="url-line"><strong>${i + 1}. ${escapeHtml(g.name || '未命名')}</strong> <span style="color:#b2bec3;">(${g.urls.length} 个标签)</span></div>`
+    ).join('');
+
+    container.innerHTML = `
+      <div class="import-dialog">
+        <h3>📥 导入标签组</h3>
+        <p style="font-size:12px;color:#636e72;margin-bottom:8px;">检测到剪贴板中有 <strong>${importData.length} 个标签组</strong>（共 ${totalUrls} 个 URL）：</p>
+        <div class="import-preview">${groupPreview}</div>
+        <div class="import-actions">
+          <button class="btn btn-success btn-sm" id="btn-confirm-import">✅ 确认导入全部</button>
+          <button class="btn btn-outline btn-sm" id="btn-cancel-import">取消</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-confirm-import').addEventListener('click', () => doImportMulti(importData));
+    document.getElementById('btn-cancel-import').addEventListener('click', () => {
+      container.innerHTML = '';
+    });
+  } else if (importData && !Array.isArray(importData) && importData.urls.length > 0) {
     // 显示预览
     const nameInput = importData.name || '';
     const urlPreview = importData.urls.slice(0, 8).map((u, i) =>
@@ -627,6 +791,79 @@ async function doImport(urls) {
   });
 
   showStatus('success', `导入完成：${opened} 个标签已归入 "${groupName}"`);
+}
+
+// Import multiple groups (v2.8 batch export format) / 批量导入多个标签组
+async function doImportMulti(groups) {
+  const container = document.getElementById('import-dialog-container');
+  const totalUrls = groups.reduce((sum, g) => sum + g.urls.length, 0);
+
+  container.innerHTML = `
+    <div class="import-dialog">
+      <h3>⏳ 批量导入中...</h3>
+      <p style="font-size:12px;color:#636e72;">正在导入 ${groups.length} 个标签组（共 ${totalUrls} 个标签）</p>
+      <div class="import-preview" id="import-progress">准备中...</div>
+    </div>
+  `;
+
+  const progressEl = document.getElementById('import-progress');
+  let totalOpened = 0;
+  let totalFailed = 0;
+  let groupResults = [];
+
+  for (let gi = 0; gi < groups.length; gi++) {
+    const g = groups[gi];
+    const groupName = g.name || `导入的标签组 ${gi + 1}`;
+    const tabIds = [];
+
+    progressEl.innerHTML = `正在导入第 ${gi + 1}/${groups.length} 个标签组 "${escapeHtml(groupName)}"...`;
+
+    for (let i = 0; i < g.urls.length; i++) {
+      try {
+        const tab = await chrome.tabs.create({ url: g.urls[i], active: false });
+        tabIds.push(tab.id);
+        totalOpened++;
+      } catch (e) {
+        totalFailed++;
+      }
+    }
+
+    await new Promise(r => setTimeout(r, 300));
+
+    if (tabIds.length > 0) {
+      try {
+        const groupId = await chrome.tabs.group({ tabIds: tabIds });
+        await chrome.tabGroups.update(groupId, { title: groupName });
+        groupResults.push({ name: groupName, count: tabIds.length, success: true });
+      } catch (e) {
+        groupResults.push({ name: groupName, count: tabIds.length, success: false, error: e.message });
+      }
+    }
+  }
+
+  const resultsHtml = groupResults.map(r =>
+    `<div class="url-line">${r.success ? '✅' : '⚠️'} ${escapeHtml(r.name)} (${r.count} 个标签)${r.error ? ' — ' + escapeHtml(r.error) : ''}</div>`
+  ).join('');
+
+  container.innerHTML = `
+    <div class="import-dialog">
+      <h3>✅ 批量导入完成</h3>
+      <p style="font-size:12px;color:#636e72;">
+        共导入 ${groups.length} 个标签组，成功打开 ${totalOpened} 个标签${totalFailed > 0 ? `，失败 ${totalFailed} 个` : ''}。
+      </p>
+      <div class="import-preview">${resultsHtml}</div>
+      <div class="import-actions">
+        <button class="btn btn-outline btn-sm" id="btn-close-import-dialog">关闭</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btn-close-import-dialog').addEventListener('click', () => {
+    container.innerHTML = '';
+    scanTabs();
+  });
+
+  showStatus('success', `批量导入完成：${groups.length} 个标签组，${totalOpened} 个标签`);
 }
 
 // ============================================
