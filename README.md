@@ -5,6 +5,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Browser: Edge](https://img.shields.io/badge/Browser-Edge-blue.svg)](https://www.microsoft.com/edge)
+[![Browser: Chrome](https://img.shields.io/badge/Browser-Chrome-green.svg)](https://www.google.com/chrome)
 [![Manifest: V3](https://img.shields.io/badge/Manifest-V3-green.svg)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![Version: 3.1](https://img.shields.io/badge/Version-3.1-purple.svg)]()
 
@@ -313,6 +314,7 @@ The unified suggestion panel shows:
 ```
 TabStitch/
 ├── manifest.json      # Extension manifest (V3)
+├── background.js      # Service worker (side panel open-on-click for Chrome)
 ├── sidepanel.html     # Sidebar UI structure + CSS
 ├── sidepanel.js       # All extension logic
 ├── icon.png           # Extension icon

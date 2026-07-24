@@ -6,8 +6,8 @@
 // v3.1: API 地址路径预览、按钮重命名、统一建议展示
 // ============================================
 
-// Set sidebar behavior: toggle sidebar on action click
-// 设置侧边栏行为：点击扩展图标切换侧边栏
+// Fallback: also set sidebar behavior here (primary config is in background.js for Chrome compatibility)
+// 备用：在此设置侧边栏行为（主配置在 background.js 中，确保 Chrome 兼容）
 try {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(e => console.warn(e));
 } catch (e) { /* Older browsers may not support / 旧版浏览器可能不支持 */ }
