@@ -1,9 +1,9 @@
 // ============================================
-// TabStitch v2.8 - Sidebar Mode
+// TabStitch v3.1 - Sidebar Mode
 // AI-powered tab management: grouping, duplicate detection, cross-workspace migration
 // AI 驱动的标签管理：自动分组、重复检测、跨工作区迁移
-// v2.8: Clickable scan tabs, tab count breakdown, multi-select export
-// v2.8: 扫描标签可点击跳转、计数分类说明、多选导出
+// v3.1: API URL suffix preview, rename buttons, unified suggestion display
+// v3.1: API 地址路径预览、按钮重命名、统一建议展示
 // ============================================
 
 // Set sidebar behavior: toggle sidebar on action click
@@ -132,6 +132,65 @@ const DEFAULT_PROMPT_TEMPLATE = `你是一个浏览器标签管理助手。请�
 - 优先合并到已有标签组`;
 
 let customPromptTemplate = '';
+
+// ---- Merge Analysis Prompt Template / 合并分析提示词模板 ----
+// Placeholder: {{EXISTING_GROUPS}} will be replaced with actual group data
+// 占位符: {{EXISTING_GROUPS}} 会被实际标签组数据替换
+const DEFAULT_MERGE_PROMPT_TEMPLATE = `你是一个浏览器标签管理助手。请分析以下已有标签组，找出内容相近或功能重复、可以合并的标签组对。
+
+## 已有标签组
+
+{{EXISTING_GROUPS}}
+
+## 请找出可以合并的标签组对
+
+判断标准：
+- 两个标签组的主题、功能或域名高度相似
+- 合并后不会导致标签组过大（建议不超过 20 个标签）
+- 例如："前端开发" 和 "Web 开发" 可以合并
+
+## 重要规则
+
+- 每个标签组只能作为源（被合并走）出现一次，不能同时合并到多个目标
+- 每个标签组不能同时作为源和目标出现（例如：A 合并给 B 后，不能再有 C 合并给 A，因为 A 已不存在）
+- 请选择最合理的合并方向（通常是将较小的组合并到较大的组）
+
+## 返回格式
+
+请只返回一个合法的 JSON 数组，不要包含其他文字、解释、markdown 标记或代码块。格式：
+[
+  {"source": "源标签组名称", "target": "目标标签组名称", "reason": "简短理由"}
+]
+
+如果没有可合并的标签组，返回空数组 []。`;
+
+let customMergePromptTemplate = '';
+
+// ---- AI Grouping Rules / AI 分组规则 ----
+const RULE_PRESETS = {
+  domain: {
+    name: '🌐 按域名分组',
+    description: '相同域名/网站的标签归入同一组',
+    instruction: '请按照标签页的域名进行分组。相同域名或同一网站下的标签页应归入同一标签组。例如所有 github.com 的标签归入一组，所有 mail.google.com 的标签归入一组。'
+  },
+  function: {
+    name: '🧩 按功能分组',
+    description: '按功能用途分组（邮箱、编程、社交等）',
+    instruction: '请按照标签页的功能用途进行分组。例如：邮箱相关（Gmail、Outlook）、编程开发（GitHub、Stack Overflow、技术文档）、社交媒体（微信、微博、Twitter）、新闻资讯、在线购物、娱乐视频、AI工具等。同一功能类别的标签应归入同一组。'
+  },
+  ai: {
+    name: '🤖 AI 自主决定',
+    description: '让 AI 综合判断最佳分组策略',
+    instruction: '请根据标签页的内容和上下文，自主判断最佳分组策略。可以综合考虑域名、功能、主题等因素，给出最合理的分组方案。'
+  },
+  custom: {
+    name: '✏️ 自定义规则',
+    description: '手动输入分组规则',
+    instruction: ''
+  }
+};
+
+let currentRule = { type: 'ai', customText: '' };
 
 function getCurrentConfig() {
   return aiConfigs.find(c => c.id === currentConfigId) || null;
@@ -280,17 +339,41 @@ function renderWorkspaces() {
     </div>
   `;
 
-  html += allWs.map((ws, idx) => {
+  // Group pagination: show first 5, rest collapsible / 标签组分页：前5个直接展示，其余折叠
+  const GROUP_PREVIEW_COUNT = 5;
+  const previewGroups = allWs.slice(0, GROUP_PREVIEW_COUNT);
+  const extraGroups = allWs.slice(GROUP_PREVIEW_COUNT);
+
+  // Render a single group card / 渲染单个标签组卡片
+  function renderGroupCard(ws, idx) {
     const color = colorMap[ws.color] || '#636e72';
     const tabCount = ws.tabs ? ws.tabs.length : 0;
 
     let tabItems = '';
     if (ws.tabs && ws.tabs.length > 0) {
-      tabItems = ws.tabs.slice(0, 5).map(t =>
-        `<div class="ws-tab-item" data-jump-tab="${t.tabId}" title="点击跳转到此标签页">🔗 ${escapeHtml(t.title)}</div>`
+      const previewCount = 3;
+      const previewTabs = ws.tabs.slice(0, previewCount);
+      const extraTabs = ws.tabs.slice(previewCount);
+
+      tabItems = previewTabs.map(t =>
+        `<div class="ws-tab-row">
+          <div class="ws-tab-item" data-jump-tab="${t.tabId}" title="点击跳转到此标签页">🔗 ${escapeHtml(t.title)}</div>
+          <span class="ws-tab-delete" data-delete-tab="${t.tabId}" title="删除此标签页">✕</span>
+        </div>`
       ).join('');
-      const more = ws.tabs.length - 5;
-      if (more > 0) tabItems += `<div class="ws-tab-more">...还有 ${more} 个</div>`;
+
+      if (extraTabs.length > 0) {
+        tabItems += `<div class="ws-tab-expand" data-expand-group="${idx}" id="ws-expand-${idx}">▸ 展开更多（还有 ${extraTabs.length} 个）</div>`;
+        tabItems += `<div class="ws-tab-extra hidden" id="ws-extra-${idx}">`;
+        tabItems += extraTabs.map(t =>
+          `<div class="ws-tab-row">
+            <div class="ws-tab-item" data-jump-tab="${t.tabId}" title="点击跳转到此标签页">🔗 ${escapeHtml(t.title)}</div>
+            <span class="ws-tab-delete" data-delete-tab="${t.tabId}" title="删除此标签页">✕</span>
+          </div>`
+        ).join('');
+        tabItems += `<div class="ws-tab-expand" data-collapse-group="${idx}">▾ 收起</div>`;
+        tabItems += `</div>`;
+      }
     }
 
     return `
@@ -300,12 +383,26 @@ function renderWorkspaces() {
           <span class="ws-dot" style="background:${color}"></span>
           ${escapeHtml(ws.title)}
           <span style="font-size:11px;color:#b2bec3;">${tabCount} 个</span>
-          <button class="ws-export-btn" data-export-index="${idx}">📤 导出</button>
+          <div class="ws-action-group">
+            <button class="ws-action-btn" data-ungroup-index="${idx}" title="取消组合，标签回归未分组">🔓</button>
+            <button class="ws-action-btn ws-action-danger" data-delete-group="${idx}" title="删除此标签组的所有标签页">🗑️</button>
+            <button class="ws-export-btn" data-export-index="${idx}">📤 导出</button>
+          </div>
         </div>
         <div class="ws-tabs">${tabItems}</div>
       </div>
     `;
-  }).join('');
+  }
+
+  html += previewGroups.map((ws, i) => renderGroupCard(ws, i)).join('');
+
+  if (extraGroups.length > 0) {
+    html += `<div class="ws-tab-expand ws-group-expand" id="ws-group-expand-btn">▸ 展开更多标签组（还有 ${extraGroups.length} 个）</div>`;
+    html += `<div class="hidden" id="ws-group-extra">`;
+    html += extraGroups.map((ws, i) => renderGroupCard(ws, GROUP_PREVIEW_COUNT + i)).join('');
+    html += `<div class="ws-tab-expand ws-group-expand" id="ws-group-collapse-btn" style="text-align:center;">▾ 收起标签组</div>`;
+    html += `</div>`;
+  }
 
   container.innerHTML = html;
 }
@@ -320,10 +417,11 @@ function renderUngroupedTabs() {
   }
 
   container.innerHTML = '<div class="tab-list">' + scanData.ungrouped.map(tab => `
-    <div class="tab-item" data-jump-tab="${tab.tabId}" title="点击跳转到此标签页">
+    <div class="tab-item">
       <span class="tab-id">${tab.labelId}</span>
       <img class="tab-favicon" src="${tab.favIconUrl || ''}" onerror="this.style.display='none'" alt="">
-      <span class="tab-label">${escapeHtml(tab.title)}</span>
+      <span class="tab-label" data-jump-tab="${tab.tabId}" title="点击跳转到此标签页">${escapeHtml(tab.title)}</span>
+      <span class="ws-tab-delete" data-delete-tab="${tab.tabId}" title="删除此标签页">✕</span>
     </div>
   `).join('') + '</div>';
 }
@@ -437,9 +535,84 @@ async function removeDuplicateTabs() {
 // 2. Cross-Workspace Migration: Export/Import / 跨工作区迁移：导出/导入
 // ============================================
 
-// Event delegation for ws-list: jump-to-tab, export, checkboxes, batch export
-// 事件委托：跳转标签、导出、复选框、批量导出（Manifest V3 CSP 禁止内联 onclick）
+// Event delegation for ws-list: delete tab, expand group, jump-to-tab, export, checkboxes, batch export
+// 事件委托：删除标签、展开折叠、跳转标签、导出、复选框、批量导出（Manifest V3 CSP 禁止内联 onclick）
 document.getElementById('ws-list').addEventListener('click', async (e) => {
+  // Delete tab / 删除标签页 (check before jump to avoid conflict)
+  const deleteEl = e.target.closest('[data-delete-tab]');
+  if (deleteEl) {
+    e.stopPropagation();
+    const tabId = parseInt(deleteEl.dataset.deleteTab, 10);
+    if (!isNaN(tabId)) await deleteTabFromScan(tabId);
+    return;
+  }
+
+  // Expand extra tabs / 展开额外标签
+  const expandEl = e.target.closest('[data-expand-group]');
+  if (expandEl) {
+    const idx = expandEl.dataset.expandGroup;
+    const extra = document.getElementById('ws-extra-' + idx);
+    if (extra) {
+      extra.classList.remove('hidden');
+      expandEl.classList.add('hidden');
+    }
+    return;
+  }
+
+  // Collapse extra tabs / 收起额外标签
+  const collapseEl = e.target.closest('[data-collapse-group]');
+  if (collapseEl) {
+    const idx = collapseEl.dataset.collapseGroup;
+    const extra = document.getElementById('ws-extra-' + idx);
+    const expandBtn = document.getElementById('ws-expand-' + idx);
+    if (extra) {
+      extra.classList.add('hidden');
+      if (expandBtn) expandBtn.classList.remove('hidden');
+    }
+    return;
+  }
+
+  // Expand extra groups (pagination) / 展开更多标签组（分页）
+  const groupExpandBtn = e.target.closest('#ws-group-expand-btn');
+  if (groupExpandBtn) {
+    const extra = document.getElementById('ws-group-extra');
+    if (extra) {
+      extra.classList.remove('hidden');
+      groupExpandBtn.classList.add('hidden');
+    }
+    return;
+  }
+
+  // Collapse extra groups (pagination) / 收起更多标签组（分页）
+  const groupCollapseBtn = e.target.closest('#ws-group-collapse-btn');
+  if (groupCollapseBtn) {
+    const extra = document.getElementById('ws-group-extra');
+    const expandBtn = document.getElementById('ws-group-expand-btn');
+    if (extra) {
+      extra.classList.add('hidden');
+      if (expandBtn) expandBtn.classList.remove('hidden');
+    }
+    return;
+  }
+
+  // Ungroup / 取消组合
+  const ungroupBtn = e.target.closest('[data-ungroup-index]');
+  if (ungroupBtn) {
+    e.stopPropagation();
+    const idx = parseInt(ungroupBtn.dataset.ungroupIndex, 10);
+    if (!isNaN(idx)) await ungroupGroup(idx);
+    return;
+  }
+
+  // Delete group (show confirmation) / 删除标签组（显示确认弹窗）
+  const deleteGroupBtn = e.target.closest('[data-delete-group]');
+  if (deleteGroupBtn) {
+    e.stopPropagation();
+    const idx = parseInt(deleteGroupBtn.dataset.deleteGroup, 10);
+    if (!isNaN(idx)) showDeleteGroupConfirm(idx);
+    return;
+  }
+
   // Jump to tab / 跳转到标签页
   const jumpEl = e.target.closest('[data-jump-tab]');
   if (jumpEl) {
@@ -481,6 +654,16 @@ document.getElementById('ws-list').addEventListener('click', async (e) => {
 // Event delegation for ungrouped tab list: jump-to-tab
 // 未分组标签列表事件委托：跳转标签页
 document.getElementById('tab-list-container').addEventListener('click', async (e) => {
+  // Delete tab (check before jump to avoid conflict) / 删除标签（在跳转前检查避免冲突）
+  const deleteEl = e.target.closest('[data-delete-tab]');
+  if (deleteEl) {
+    e.stopPropagation();
+    const tabId = parseInt(deleteEl.dataset.deleteTab, 10);
+    if (!isNaN(tabId)) await deleteTabFromScan(tabId);
+    return;
+  }
+
+  // Jump to tab / 跳转到标签页
   const jumpEl = e.target.closest('[data-jump-tab]');
   if (jumpEl) {
     const tabId = parseInt(jumpEl.dataset.jumpTab, 10);
@@ -900,17 +1083,26 @@ function generatePrompt() {
 
   // Use custom template or default / 使用自定义模板或默认模板
   const template = customPromptTemplate || DEFAULT_PROMPT_TEMPLATE;
+  const ruleInstruction = getRuleInstruction();
 
   // Replace placeholders with actual data / 用实际数据替换占位符
+  let finalPrompt;
   if (template.includes('{{EXISTING_GROUPS}}') || template.includes('{{UNGROUPED_TABS}}')) {
-    return template
+    finalPrompt = template
       .replace('{{EXISTING_GROUPS}}', groupsText.trim())
       .replace('{{UNGROUPED_TABS}}', tabsText.trim());
   } else {
     // If no placeholders, append data to the end
     // 如果没有占位符，将数据追加到模板末尾
-    return template + '\n\n## 已有标签组\n\n' + groupsText + '\n## 未分组标签\n\n' + tabsText;
+    finalPrompt = template + '\n\n## 已有标签组\n\n' + groupsText + '\n## 未分组标签\n\n' + tabsText;
   }
+
+  // Append grouping rule instruction / 追加分组规则指令
+  if (ruleInstruction) {
+    finalPrompt += '\n\n## 分组规则\n\n' + ruleInstruction;
+  }
+
+  return finalPrompt;
 }
 
 document.getElementById('btn-auto-analyze').addEventListener('click', autoAnalyze);
@@ -931,7 +1123,7 @@ async function autoAnalyze() {
 
   const btn = document.getElementById('btn-auto-analyze');
   const originalText = btn.innerHTML;
-  btn.innerHTML = '<span class="loader"></span> AI 分析中...';
+  btn.innerHTML = '<span class="loader"></span> 分析中...';
   btn.disabled = true;
 
   try {
@@ -1168,6 +1360,43 @@ async function callAI(prompt, config) {
 // ============================================
 // 4. Render Suggestions + Execute / 渲染建议 + 执行
 // ============================================
+
+// Update unified stats bar / 更新统一统计栏
+function updateUnifiedStats() {
+  const tabActions = (window._actions || []).length;
+  const mergeSuggestions = (window._mergeSuggestions || []).length;
+  const total = tabActions + mergeSuggestions;
+
+  const statsBar = document.getElementById('unified-stats');
+  const totalEl = document.getElementById('unified-total');
+  const breakdownEl = document.getElementById('unified-breakdown');
+  const actionCountEl = document.getElementById('action-count');
+
+  if (!statsBar) return;
+
+  // action-count shows tab actions only (not total) / action-count 只显示标签页建议数量
+  if (actionCountEl) actionCountEl.textContent = tabActions;
+
+  if (total === 0) {
+    statsBar.classList.add('hidden');
+    return;
+  }
+
+  statsBar.classList.remove('hidden');
+  if (totalEl) totalEl.textContent = total;
+
+  if (breakdownEl) {
+    let chips = [];
+    if (tabActions > 0) {
+      chips.push(`<span class="stats-chip stats-tab">📋 标签页 ${tabActions}</span>`);
+    }
+    if (mergeSuggestions > 0) {
+      chips.push(`<span class="stats-chip stats-merge">🔗 合并 ${mergeSuggestions}</span>`);
+    }
+    breakdownEl.innerHTML = chips.join('');
+  }
+}
+
 function renderActions(actions) {
   const container = document.getElementById('action-list');
   document.getElementById('action-count').textContent = actions.length;
@@ -1238,6 +1467,7 @@ function renderActions(actions) {
   }).join('');
 
   window._actions = actions;
+  updateUnifiedStats();
 }
 
 // Event delegation for action list (replaces inline onclick — Manifest V3 CSP fix)
@@ -1284,6 +1514,79 @@ async function jumpToTab(tabId) {
   } catch (err) {
     showStatus('warn', '无法跳转到此标签页：' + err.message);
   }
+}
+
+// Delete a tab from scan results / 从扫描结果中删除标签页
+async function deleteTabFromScan(tabId) {
+  try {
+    await chrome.tabs.remove(tabId);
+    showStatus('success', '已删除标签页');
+    setTimeout(scanTabs, 300);
+  } catch (err) {
+    showStatus('error', '删除失败: ' + err.message);
+  }
+}
+
+// Ungroup a tab group: tabs return to ungrouped state / 取消标签组合：标签回归未分组状态
+async function ungroupGroup(index) {
+  const ws = getAllWorkspaces()[index];
+  if (!ws || !ws.tabs || ws.tabs.length === 0) {
+    showStatus('warn', '该标签组没有标签');
+    return;
+  }
+
+  const tabIds = ws.tabs.map(t => t.tabId);
+  try {
+    await chrome.tabs.ungroup(tabIds);
+    showStatus('success', `已取消组合 "${ws.title}"，${tabIds.length} 个标签回归未分组`);
+    setTimeout(scanTabs, 300);
+  } catch (err) {
+    showStatus('error', '取消组合失败: ' + err.message);
+  }
+}
+
+// Show confirmation dialog for deleting a group / 显示删除标签组确认弹窗
+function showDeleteGroupConfirm(index) {
+  const ws = getAllWorkspaces()[index];
+  if (!ws || !ws.tabs || ws.tabs.length === 0) {
+    showStatus('warn', '该标签组没有标签');
+    return;
+  }
+
+  const tabCount = ws.tabs.length;
+  const modal = document.createElement('div');
+  modal.className = 'confirm-modal-overlay';
+  modal.innerHTML = `
+    <div class="confirm-modal">
+      <div class="confirm-modal-icon">⚠️</div>
+      <div class="confirm-modal-title">确认删除标签组？</div>
+      <div class="confirm-modal-desc">
+        即将关闭标签组 <strong>"${escapeHtml(ws.title)}"</strong> 中的全部 <strong>${tabCount}</strong> 个标签页。<br>
+        此操作不可撤销！
+      </div>
+      <div class="confirm-modal-actions">
+        <button class="btn btn-outline btn-sm" id="confirm-cancel">取消</button>
+        <button class="btn btn-danger btn-sm" id="confirm-delete">🗑️ 确认删除</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  document.getElementById('confirm-cancel').addEventListener('click', () => {
+    document.body.removeChild(modal);
+  });
+  document.getElementById('confirm-delete').addEventListener('click', async () => {
+    const tabIds = ws.tabs.map(t => t.tabId);
+    try {
+      await chrome.tabs.remove(tabIds);
+      showStatus('success', `已删除 "${ws.title}" 中的 ${tabIds.length} 个标签页`);
+      document.body.removeChild(modal);
+      setTimeout(scanTabs, 300);
+    } catch (err) {
+      showStatus('error', '删除失败: ' + err.message);
+      document.body.removeChild(modal);
+    }
+  });
 }
 
 async function executeAction(index) {
@@ -1348,6 +1651,7 @@ document.getElementById('btn-execute-all').addEventListener('click', async () =>
   btn.innerHTML = '<span class="loader"></span> 执行中...';
   btn.disabled = true;
 
+  // Execute tab actions / 执行标签页建议
   const actions = window._actions || [];
   let success = 0, fail = 0;
 
@@ -1357,11 +1661,40 @@ document.getElementById('btn-execute-all').addEventListener('click', async () =>
     try { await executeAction(i); success++; } catch (err) { fail++; }
   }
 
+  // Execute merge suggestions / 执行标签组合并建议
+  const merges = window._mergeSuggestions || [];
+  let mergeSuccess = 0, mergeFail = 0;
+
+  for (let i = 0; i < merges.length; i++) {
+    const mergeBtn = document.querySelector(`[data-merge-index="${i}"]`);
+    if (mergeBtn && (mergeBtn.innerHTML.includes('✅') || mergeBtn.disabled)) continue;
+    if (mergeBtn) { mergeBtn.innerHTML = '<span class="loader"></span>'; mergeBtn.disabled = true; }
+    try {
+      await mergeGroups(merges[i].sourceGroup.id, merges[i].targetGroup.id);
+      if (mergeBtn) { mergeBtn.innerHTML = '✅'; mergeBtn.classList.remove('btn-success'); mergeBtn.classList.add('btn-outline'); }
+      mergeSuccess++;
+    } catch (err) {
+      if (mergeBtn) mergeBtn.innerHTML = '❌';
+      mergeFail++;
+    }
+  }
+
   btn.innerHTML = '⚡ 全部执行';
   btn.disabled = false;
 
-  if (fail === 0) showStatus('success', `全部完成！成功 ${success} 条。`);
-  else showStatus('warn', `成功 ${success} 条，失败 ${fail} 条。`);
+  const totalSuccess = success + mergeSuccess;
+  const totalFail = fail + mergeFail;
+  const parts = [];
+  if (success > 0) parts.push(`标签页 ${success}`);
+  if (mergeSuccess > 0) parts.push(`合并 ${mergeSuccess}`);
+
+  if (totalFail === 0) {
+    showStatus('success', `全部完成！${parts.join(' + ')} 共 ${totalSuccess} 条。`);
+  } else {
+    showStatus('warn', `成功 ${totalSuccess} 条，失败 ${totalFail} 条。`);
+  }
+
+  if (mergeSuccess > 0) setTimeout(scanTabs, 500);
 });
 
 document.getElementById('btn-rescan').addEventListener('click', () => {
@@ -1369,6 +1702,246 @@ document.getElementById('btn-rescan').addEventListener('click', () => {
   scanTabs();
   showStep(1);
 });
+
+// ============================================
+// 4b. Merge Analysis / 标签组合并分析
+// ============================================
+
+// Merge analysis button / 合并分析按钮
+document.getElementById('btn-merge-analysis').addEventListener('click', analyzeMergeableGroups);
+
+async function analyzeMergeableGroups() {
+  const config = getCurrentConfig();
+  if (!config || !config.apiKey) {
+    showStatus('warn', '请先在"AI 设置"中配置并保存一个 AI 配置');
+    document.getElementById('settings-panel').classList.remove('hidden');
+    document.getElementById('settings-arrow').textContent = '▲';
+    return;
+  }
+
+  const allWs = getAllWorkspaces();
+  if (allWs.length < 2) {
+    showStatus('info', '至少需要 2 个标签组才能进行合并分析');
+    return;
+  }
+
+  const btn = document.getElementById('btn-merge-analysis');
+  const originalText = btn.innerHTML;
+  btn.innerHTML = '<span class="loader"></span> 分析中...';
+  btn.disabled = true;
+
+  try {
+    // Build groups text for AI / 构建标签组文本
+    let groupsText = '';
+    allWs.forEach((ws, i) => {
+      groupsText += `### 标签组${i + 1}: "${ws.title}"\n`;
+      if (ws.tabs && ws.tabs.length > 0) {
+        ws.tabs.forEach(t => { groupsText += `- ${t.title} (${t.url})\n`; });
+      } else {
+        groupsText += '- （无标签）\n';
+      }
+      groupsText += '\n';
+    });
+
+    // Use custom merge template or default / 使用自定义合并模板或默认模板
+    const template = customMergePromptTemplate || DEFAULT_MERGE_PROMPT_TEMPLATE;
+    let mergePrompt;
+    if (template.includes('{{EXISTING_GROUPS}}')) {
+      mergePrompt = template.replace('{{EXISTING_GROUPS}}', groupsText.trim());
+    } else {
+      mergePrompt = template + '\n\n## 已有标签组\n\n' + groupsText;
+    }
+
+    lastPrompt = mergePrompt;
+    try { document.getElementById('debug-prompt').value = mergePrompt; } catch(e) {}
+    document.getElementById('debug-toggle').style.display = 'flex';
+
+    const response = await callAI(mergePrompt, config);
+    lastRawResponse = response;
+    try { document.getElementById('debug-response').value = response; } catch(e) {}
+    document.getElementById('debug-toggle').style.display = 'flex';
+
+    const rawSuggestions = parseActionsFromText(response);
+    const { suggestions, conflictCount } = validateMergeSuggestions(rawSuggestions, allWs);
+
+    if (suggestions.length === 0) {
+      showStatus('info', conflictCount > 0
+        ? `没有发现可合并的标签组（${conflictCount} 条建议因逻辑冲突被过滤）`
+        : '没有发现可合并的标签组');
+      renderMergeSuggestions([]);
+      document.getElementById('action-buttons').classList.remove('hidden');
+      showStep(3);
+    } else {
+      renderMergeSuggestions(suggestions);
+      const conflictMsg = conflictCount > 0 ? `（${conflictCount} 条因冲突已过滤）` : '';
+      showStatus('success', `发现 ${suggestions.length} 组可合并的标签组${conflictMsg}`);
+      document.getElementById('action-buttons').classList.remove('hidden');
+      showStep(3);
+    }
+  } catch (err) {
+    document.getElementById('debug-toggle').style.display = 'flex';
+    if (lastRawResponse) {
+      try { document.getElementById('debug-response').value = lastRawResponse; } catch(e) {}
+    }
+    showStatus('error', '合并分析失败: ' + err.message + '（请点击"调试信息"查看原始回复）');
+  } finally {
+    btn.innerHTML = originalText;
+    btn.disabled = false;
+  }
+}
+
+function validateMergeSuggestions(raw, allWs) {
+  if (!Array.isArray(raw)) return { suggestions: [], conflictCount: 0 };
+  const valid = [];
+  let conflictCount = 0;
+
+  // Track groups already assigned as source or target
+  // 跟踪已分配为源或目标的标签组
+  const usedAsSource = new Set(); // Groups that will be merged away (source)
+  const usedAsTarget = new Set(); // Groups that will receive tabs (target)
+
+  // Remove duplicate pairs first / 先去重
+  const seen = new Set();
+  const deduped = [];
+  raw.forEach(s => {
+    if (!s || !s.source || !s.target) return;
+    const srcGroup = allWs.find(ws =>
+      ws.title === s.source || ws.title.includes(s.source) || s.source.includes(ws.title)
+    );
+    const tgtGroup = allWs.find(ws =>
+      ws.title === s.target || ws.title.includes(s.target) || s.target.includes(ws.title)
+    );
+
+    if (srcGroup && tgtGroup && srcGroup.id !== tgtGroup.id) {
+      const key = [srcGroup.id, tgtGroup.id].sort().join('-');
+      if (!seen.has(key)) {
+        seen.add(key);
+        deduped.push({
+          sourceGroup: srcGroup,
+          targetGroup: tgtGroup,
+          reason: s.reason || '内容相近'
+        });
+      }
+    }
+  });
+
+  // Conflict resolution: each group can only be source OR target, not both
+  // 冲突解决：每个标签组只能作为源或目标，不能同时为两者
+  deduped.forEach(s => {
+    const srcId = s.sourceGroup.id;
+    const tgtId = s.targetGroup.id;
+
+    // Rule 1: source already used as source (duplicate source — A merges into B AND C)
+    // 规则1：源已被使用（A 不能同时合并到 B 和 C）
+    if (usedAsSource.has(srcId)) {
+      conflictCount++;
+      return;
+    }
+
+    // Rule 2: source is already a target in another suggestion (A received tabs, can't also be merged away)
+    // 规则2：源已被作为目标使用（A 已接收其他组的标签，不能再被合并走）
+    if (usedAsTarget.has(srcId)) {
+      conflictCount++;
+      return;
+    }
+
+    // Rule 3: target is already a source in another suggestion (target group is being merged away, can't receive tabs)
+    // 规则3：目标已被作为源使用（目标标签组正在被合并走，无法再接收标签）
+    if (usedAsSource.has(tgtId)) {
+      conflictCount++;
+      return;
+    }
+
+    usedAsSource.add(srcId);
+    usedAsTarget.add(tgtId);
+    valid.push(s);
+  });
+
+  return { suggestions: valid, conflictCount };
+}
+
+function renderMergeSuggestions(suggestions) {
+  const container = document.getElementById('merge-suggestions');
+  const section = document.getElementById('section-merge-suggestions');
+  if (!container) return;
+
+  // Update merge count / 更新合并建议计数
+  const countEl = document.getElementById('merge-count');
+  if (countEl) countEl.textContent = suggestions.length;
+
+  if (suggestions.length === 0) {
+    // Hide section if no suggestions / 无建议时隐藏整个区块
+    if (section) section.classList.add('hidden');
+    container.innerHTML = '';
+    updateUnifiedStats();
+    return;
+  }
+
+  // Show section / 显示区块
+  if (section) section.classList.remove('hidden');
+
+  let headerHtml = `
+    <div style="font-size:11px;color:#636e72;background:#fff3e0;border:1px solid #ffe0b2;border-radius:6px;padding:6px 8px;margin-bottom:8px;">
+      💡 每条建议独立执行。合并后源标签组将被移除，其标签页移入目标标签组。<br>
+      已自动过滤逻辑冲突的建议（同一标签组不能同时作为源和目标）。
+    </div>
+  `;
+
+  container.innerHTML = headerHtml + suggestions.map((s, idx) => `
+    <div class="merge-item">
+      <div class="merge-groups">
+        <span class="merge-group merge-source">${escapeHtml(s.sourceGroup.title)} (${s.sourceGroup.tabs ? s.sourceGroup.tabs.length : 0} 个)</span>
+        <span class="merge-arrow">→</span>
+        <span class="merge-group merge-target">${escapeHtml(s.targetGroup.title)} (${s.targetGroup.tabs ? s.targetGroup.tabs.length : 0} 个)</span>
+      </div>
+      <div class="merge-reason">理由: ${escapeHtml(s.reason)}</div>
+      <button class="btn btn-sm btn-success" data-merge-index="${idx}">🔗 一键合并</button>
+    </div>
+  `).join('');
+
+  window._mergeSuggestions = suggestions;
+  updateUnifiedStats();
+}
+
+// Event delegation for merge buttons / 合并按钮事件委托
+document.getElementById('merge-suggestions').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-merge-index]');
+  if (!btn) return;
+  const idx = parseInt(btn.dataset.mergeIndex, 10);
+  if (isNaN(idx)) return;
+
+  const suggestion = window._mergeSuggestions[idx];
+  if (!suggestion) return;
+
+  btn.innerHTML = '<span class="loader"></span>';
+  btn.disabled = true;
+
+  try {
+    await mergeGroups(suggestion.sourceGroup.id, suggestion.targetGroup.id);
+    btn.innerHTML = '✅ 已合并';
+    btn.classList.remove('btn-success');
+    btn.classList.add('btn-outline');
+    showStatus('success', `已将 "${suggestion.sourceGroup.title}" 合并到 "${suggestion.targetGroup.title}"`);
+    setTimeout(scanTabs, 500);
+  } catch (err) {
+    btn.innerHTML = '❌';
+    showStatus('error', '合并失败: ' + err.message);
+  }
+});
+
+// Merge source group into target group / 将源标签组合并到目标标签组
+async function mergeGroups(srcGroupId, tgtGroupId) {
+  // Get all tabs in source group / 获取源标签组的所有标签
+  const tabs = await chrome.tabs.query({ groupId: srcGroupId });
+  const tabIds = tabs.map(t => t.id);
+
+  if (tabIds.length === 0) return;
+
+  // Move tabs to target group / 将标签移动到目标标签组
+  await chrome.tabs.group({ tabIds, groupId: tgtGroupId });
+  // Source group auto-empties; browser removes empty groups automatically
+  // 源标签组自动清空，浏览器会自动移除空标签组
+}
 
 // ============================================
 // 5. Multi-AI Config Management / 多 AI 配置管理
@@ -1488,6 +2061,8 @@ function fillConfigForm(config) {
   const keyLink = document.getElementById('get-key-link');
   if (provider.keyUrl) { keyLink.href = provider.keyUrl; keyLink.style.display = 'inline'; }
   else { keyLink.style.display = 'none'; }
+
+  updateApiUrlSuffix();
 }
 
 function clearConfigForm() {
@@ -1497,7 +2072,44 @@ function clearConfigForm() {
   document.getElementById('ai-custom-url').value = '';
   document.getElementById('ai-custom-model').value = '';
   document.getElementById('ai-provider').dispatchEvent(new Event('change'));
+  updateApiUrlSuffix();
 }
+
+// Update API URL suffix preview based on input / 根据输入动态更新 API 地址后缀预览
+function updateApiUrlSuffix() {
+  const input = document.getElementById('ai-custom-url');
+  const suffix = document.getElementById('api-url-suffix');
+  const hint = document.getElementById('api-url-hint');
+  if (!input || !suffix) return;
+
+  let url = input.value.trim().replace(/\/+$/, '');
+
+  if (!url) {
+    suffix.textContent = '/v1/chat/completions';
+    suffix.style.display = 'inline-flex';
+    suffix.style.color = '#b2bec3';
+    if (hint) hint.textContent = '只需填写域名或基础地址，路径会自动补全';
+    return;
+  }
+
+  if (url.endsWith('/v1/chat/completions')) {
+    suffix.textContent = '';
+    suffix.style.display = 'none';
+    if (hint) { hint.textContent = '✓ 已包含完整路径，无需补全'; hint.style.color = '#00b894'; }
+  } else if (url.endsWith('/v1')) {
+    suffix.textContent = '/chat/completions';
+    suffix.style.display = 'inline-flex';
+    suffix.style.color = '#00b894';
+    if (hint) { hint.textContent = '✓ 检测到 /v1，将自动补全 /chat/completions'; hint.style.color = '#00b894'; }
+  } else {
+    suffix.textContent = '/v1/chat/completions';
+    suffix.style.display = 'inline-flex';
+    suffix.style.color = '#636e72';
+    if (hint) { hint.textContent = '将自动补全 /v1/chat/completions'; hint.style.color = '#b2bec3'; }
+  }
+}
+
+document.getElementById('ai-custom-url').addEventListener('input', updateApiUrlSuffix);
 
 function getFormValues() {
   const providerKey = document.getElementById('ai-provider').value;
@@ -1565,15 +2177,22 @@ function updateApiStatus() {
 // ============================================
 async function loadPromptTemplate() {
   try {
-    const stored = await chrome.storage.local.get(['tma_prompt_template']);
+    const stored = await chrome.storage.local.get(['tma_prompt_template', 'tma_merge_prompt_template']);
     customPromptTemplate = stored.tma_prompt_template || '';
+    customMergePromptTemplate = stored.tma_merge_prompt_template || '';
   } catch (e) {
     customPromptTemplate = '';
+    customMergePromptTemplate = '';
   }
 
   const textarea = document.getElementById('prompt-template-editor');
   if (textarea) {
     textarea.value = customPromptTemplate || DEFAULT_PROMPT_TEMPLATE;
+  }
+
+  const mergeTextarea = document.getElementById('merge-prompt-template-editor');
+  if (mergeTextarea) {
+    mergeTextarea.value = customMergePromptTemplate || DEFAULT_MERGE_PROMPT_TEMPLATE;
   }
 }
 
@@ -1585,11 +2204,11 @@ async function savePromptTemplate() {
   if (value === DEFAULT_PROMPT_TEMPLATE.trim() || value === '') {
     customPromptTemplate = '';
     await chrome.storage.local.remove('tma_prompt_template');
-    showStatus('success', '提示词模板已重置为默认');
+    showStatus('success', '通用提示词模板已重置为默认');
   } else {
     customPromptTemplate = value;
     await chrome.storage.local.set({ tma_prompt_template: value });
-    showStatus('success', '提示词模板已保存');
+    showStatus('success', '通用提示词模板已保存');
   }
 }
 
@@ -1598,7 +2217,92 @@ function resetPromptTemplate() {
   if (textarea) {
     textarea.value = DEFAULT_PROMPT_TEMPLATE;
   }
-  showStatus('info', '已恢复默认模板，点击"保存模板"生效');
+  showStatus('info', '已恢复默认通用模板，点击"保存模板"生效');
+}
+
+// Save / reset merge prompt template / 保存 / 重置合并提示词模板
+async function saveMergePromptTemplate() {
+  const textarea = document.getElementById('merge-prompt-template-editor');
+  if (!textarea) return;
+
+  const value = textarea.value.trim();
+  if (value === DEFAULT_MERGE_PROMPT_TEMPLATE.trim() || value === '') {
+    customMergePromptTemplate = '';
+    await chrome.storage.local.remove('tma_merge_prompt_template');
+    showStatus('success', '合并分析提示词模板已重置为默认');
+  } else {
+    customMergePromptTemplate = value;
+    await chrome.storage.local.set({ tma_merge_prompt_template: value });
+    showStatus('success', '合并分析提示词模板已保存');
+  }
+}
+
+function resetMergePromptTemplate() {
+  const textarea = document.getElementById('merge-prompt-template-editor');
+  if (textarea) {
+    textarea.value = DEFAULT_MERGE_PROMPT_TEMPLATE;
+  }
+  showStatus('info', '已恢复默认合并模板，点击"保存模板"生效');
+}
+
+// ============================================
+// AI Grouping Rule Management / AI 分组规则管理
+// ============================================
+async function loadAIRule() {
+  try {
+    const stored = await chrome.storage.local.get(['tma_ai_rule']);
+    if (stored.tma_ai_rule) {
+      currentRule = stored.tma_ai_rule;
+    }
+  } catch (e) {}
+
+  // Update UI / 更新界面
+  const ruleRadios = document.querySelectorAll('input[name="ai-rule"]');
+  ruleRadios.forEach(r => { r.checked = (r.value === currentRule.type); });
+
+  const customTextarea = document.getElementById('rule-custom-text');
+  if (customTextarea) {
+    customTextarea.value = currentRule.customText || '';
+  }
+
+  updateRuleDescription();
+}
+
+async function saveAIRule() {
+  const selected = document.querySelector('input[name="ai-rule"]:checked');
+  if (selected) {
+    currentRule.type = selected.value;
+  }
+  const customTextarea = document.getElementById('rule-custom-text');
+  if (customTextarea) {
+    currentRule.customText = customTextarea.value.trim();
+  }
+
+  await chrome.storage.local.set({ tma_ai_rule: currentRule });
+  showStatus('success', '分组规则已保存');
+}
+
+function updateRuleDescription() {
+  const selected = document.querySelector('input[name="ai-rule"]:checked');
+  if (!selected) return;
+  const descEl = document.getElementById('rule-description');
+  if (descEl) {
+    const preset = RULE_PRESETS[selected.value];
+    descEl.textContent = preset.description || '';
+  }
+  const customRow = document.getElementById('rule-custom-row');
+  if (customRow) {
+    customRow.classList.toggle('hidden', selected.value !== 'custom');
+  }
+}
+
+function getRuleInstruction() {
+  const preset = RULE_PRESETS[currentRule.type];
+  if (!preset) return '';
+  if (currentRule.type === 'custom') {
+    return currentRule.customText || '请根据标签内容自主判断最佳分组方案。';
+  }
+  return preset.instruction || '';
 }
 
 // ============================================
@@ -1642,6 +2346,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initCollapsible();
   await loadAIConfigs();
   await loadPromptTemplate();
+  await loadAIRule();
   renderConfigSelector();
   if (currentConfigId) fillConfigForm(getCurrentConfig());
   else clearConfigForm();
@@ -1663,6 +2368,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (btnSaveTemplate) btnSaveTemplate.addEventListener('click', savePromptTemplate);
   const btnResetTemplate = document.getElementById('btn-reset-template');
   if (btnResetTemplate) btnResetTemplate.addEventListener('click', resetPromptTemplate);
+
+  // Merge prompt template handlers / 合并提示词模板事件
+  const btnSaveMergeTemplate = document.getElementById('btn-save-merge-template');
+  if (btnSaveMergeTemplate) btnSaveMergeTemplate.addEventListener('click', saveMergePromptTemplate);
+  const btnResetMergeTemplate = document.getElementById('btn-reset-merge-template');
+  if (btnResetMergeTemplate) btnResetMergeTemplate.addEventListener('click', resetMergePromptTemplate);
+
+  // AI grouping rule handlers / AI 分组规则事件
+  document.querySelectorAll('input[name="ai-rule"]').forEach(radio => {
+    radio.addEventListener('change', updateRuleDescription);
+  });
+  const btnSaveRule = document.getElementById('btn-save-rule');
+  if (btnSaveRule) btnSaveRule.addEventListener('click', saveAIRule);
 
   setTimeout(scanTabs, 200);
 });
