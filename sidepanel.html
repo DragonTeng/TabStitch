@@ -215,16 +215,17 @@
   }
   .ws-export-btn:hover { background: #667eea; color: #fff; }
 
-  /* Batch export bar / 批量导出工具栏 */
+  /* Batch export bar / 批量操作工具栏 */
   .ws-batch-bar {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
     padding: 8px 10px;
     margin-bottom: 8px;
     background: #f0f0ff;
     border-radius: 8px;
     border: 1px solid #d0d0e8;
+    flex-wrap: wrap;
   }
   .ws-select-all-label {
     font-size: 12px;
@@ -242,20 +243,125 @@
     height: 15px;
     flex-shrink: 0;
   }
-  .ws-batch-bar .btn { margin-left: auto; }
+  .ws-batch-bar .btn { font-size: 11px; padding: 4px 8px; }
+  .ws-batch-bar .ws-action-danger { border-color: #fab1a0; }
+
+  /* Window section / 窗口分区 */
+  .ws-window-section {
+    margin-bottom: 10px;
+    border: 1px solid #e8e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .ws-window-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: linear-gradient(135deg, #f0f4ff 0%, #ede0ff 100%);
+    cursor: pointer;
+    user-select: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: #2d3436;
+    transition: background 0.15s;
+  }
+  .ws-window-header:hover { background: linear-gradient(135deg, #e8edff 0%, #e4d5ff 100%); }
+  .ws-window-icon { font-size: 14px; flex-shrink: 0; }
+  .ws-window-label { color: #5a4fcf; }
+  .ws-window-id {
+    font-size: 10px;
+    color: #b2bec3;
+    font-weight: 400;
+    font-family: monospace;
+  }
+  .ws-window-count {
+    font-size: 11px;
+    color: #636e72;
+    font-weight: 400;
+    background: rgba(102, 126, 234, 0.1);
+    padding: 1px 8px;
+    border-radius: 20px;
+  }
+  .ws-window-edit {
+    margin-left: auto;
+    font-size: 12px;
+    cursor: pointer;
+    color: #667eea;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .ws-window-edit:hover { background: rgba(102, 126, 234, 0.15); }
+  .ws-window-chevron {
+    font-size: 11px;
+    color: #b2bec3;
+    transition: transform 0.2s;
+    flex-shrink: 0;
+  }
+  .ws-window-section.collapsed .ws-window-content { display: none; }
+  .ws-window-section.collapsed .ws-window-chevron { transform: rotate(-90deg); }
+  .ws-window-content { padding: 6px 8px; }
+
+  /* Window badge on ungrouped tabs / 未分组标签的窗口徽章 */
+  .window-badge {
+    font-size: 10px;
+    color: #5a4fcf;
+    background: #ede0ff;
+    padding: 1px 6px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    max-width: 60px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
   .dup-section { background: #fff7f0; border-color: #ffe5d0; }
-  .dup-item {
+  .dup-group {
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    background: #fff;
+    border-radius: 6px;
+    border: 1px solid #ffe5d0;
+  }
+  .dup-group:last-child { margin-bottom: 0; }
+  .dup-header {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 5px 0;
     font-size: 12px;
+    padding-bottom: 4px;
     border-bottom: 1px dashed #eee;
+    margin-bottom: 4px;
   }
-  .dup-item:last-child { border-bottom: none; }
   .dup-url { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #636e72; }
   .dup-count { background: #e17055; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 10px; flex-shrink: 0; }
+  .dup-tabs { padding: 2px 0; }
+  .dup-tab-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 0;
+    font-size: 11px;
+  }
+  .dup-tab-item {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    color: #2d3436;
+    transition: color 0.15s;
+  }
+  .dup-tab-item:hover { color: #667eea; }
+  .ws-tab-delete-disabled {
+    color: #ccc !important;
+    cursor: not-allowed !important;
+    opacity: 0.5;
+  }
 
   /* Tab list */
   .tab-list { max-height: 200px; overflow-y: auto; }
@@ -966,7 +1072,7 @@
 </div>
 
 <div class="footer">
-  TabStitch v3.1 | AI Tab Manager
+  TabStitch v3.2.1 | AI Tab Manager
 </div>
 
 <script src="sidepanel.js"></script>

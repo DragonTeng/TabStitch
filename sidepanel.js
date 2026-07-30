@@ -79,11 +79,39 @@ let scanData = {
   duplicates: [],
   dupMap: {},
   tabMap: {},
+  windowIds: [],
   rawStats: { totalTabs: 0, totalGroups: 0, pinnedTabs: 0, internalTabs: 0, groupedTabs: 0 }
 };
 
 function getAllWorkspaces() {
   return scanData.openGroups.map(g => ({ ...g, source: 'open' }));
+}
+
+// ---- Window Aliases / 窗口别名 ----
+let windowAliases = {}; // { "windowId": "alias" }
+
+async function loadWindowAliases() {
+  try {
+    const result = await chrome.storage.local.get('windowAliases');
+    windowAliases = result.windowAliases || {};
+  } catch (e) { windowAliases = {}; }
+}
+
+async function saveWindowAlias(windowId, alias) {
+  const wid = String(windowId);
+  if (alias && alias.trim()) {
+    windowAliases[wid] = alias.trim();
+  } else {
+    delete windowAliases[wid];
+  }
+  await chrome.storage.local.set({ windowAliases });
+}
+
+function getWindowLabel(windowId) {
+  const wid = String(windowId);
+  if (windowAliases[wid]) return windowAliases[wid];
+  const order = scanData.windowIds ? scanData.windowIds.indexOf(parseInt(wid)) : -1;
+  return '窗口 ' + (order >= 0 ? order + 1 : wid);
 }
 
 // ---- Multi-AI Config / 多 AI 配置 ----
@@ -254,6 +282,12 @@ async function scanTabs() {
     scanData.rawStats.pinnedTabs = allTabs.filter(t => t.pinned).length;
     scanData.rawStats.internalTabs = allTabs.filter(t => isInternalUrl(t.url)).length;
 
+    // Collect unique window IDs in order of first appearance / 收集唯一窗口ID（按首次出现顺序）
+    const windowIdSet = new Set();
+    allTabs.forEach(t => { if (t.windowId) windowIdSet.add(t.windowId); });
+    allGroups.forEach(g => { if (g.windowId) windowIdSet.add(g.windowId); });
+    scanData.windowIds = Array.from(windowIdSet);
+
     scanData.openGroups = allGroups.map(group => {
       const groupTabs = allTabs.filter(t => t.groupId === group.id);
       return {
@@ -274,7 +308,8 @@ async function scanTabs() {
       labelId: 'T' + (index + 1),
       title: tab.title || tab.url,
       url: tab.url,
-      favIconUrl: tab.favIconUrl
+      favIconUrl: tab.favIconUrl,
+      windowId: tab.windowId
     }));
 
     scanData.tabMap = {};
@@ -319,7 +354,7 @@ function renderWorkspaces() {
   document.getElementById('ws-count').textContent = allWs.length;
 
   if (allWs.length === 0) {
-    container.innerHTML = '<div class="empty">当前没有已打开的标签组。在 Edge 中右键标签 → "将标签添加到组" 即可创建。</div>';
+    container.innerHTML = '<div class="empty">当前没有已打开的标签组。在 Edge/Chrome 中右键标签 → "将标签添加到组" 即可创建。</div>';
     return;
   }
 
@@ -329,20 +364,32 @@ function renderWorkspaces() {
     purple: '#a29bfe', cyan: '#00cec9', orange: '#ffa502'
   };
 
-  // Batch export bar / 批量导出工具栏
+  // Batch bar with ungroup/delete/export / 批量操作栏：取消组合、删除、导出
   let html = `
     <div class="ws-batch-bar">
       <label class="ws-select-all-label">
         <input type="checkbox" id="ws-select-all"> 全选
       </label>
-      <button class="btn btn-outline btn-sm" id="btn-export-selected" disabled>📤 批量导出选中</button>
+      <button class="btn btn-outline btn-sm" id="btn-batch-ungroup" disabled>🔓 取消组合</button>
+      <button class="btn btn-outline btn-sm ws-action-danger" id="btn-batch-delete" disabled>🗑️ 删除</button>
+      <button class="btn btn-outline btn-sm" id="btn-export-selected" disabled>📤 导出</button>
     </div>
   `;
 
-  // Group pagination: show first 5, rest collapsible / 标签组分页：前5个直接展示，其余折叠
-  const GROUP_PREVIEW_COUNT = 5;
-  const previewGroups = allWs.slice(0, GROUP_PREVIEW_COUNT);
-  const extraGroups = allWs.slice(GROUP_PREVIEW_COUNT);
+  // Group by windowId / 按窗口分组
+  const windowGroups = {};
+  allWs.forEach((ws, idx) => {
+    const wid = String(ws.windowId || 'unknown');
+    if (!windowGroups[wid]) windowGroups[wid] = [];
+    windowGroups[wid].push({ ws, idx });
+  });
+
+  // Sort window IDs by order of appearance / 按首次出现顺序排序窗口
+  const sortedWindowIds = Object.keys(windowGroups).sort((a, b) => {
+    const ia = scanData.windowIds ? scanData.windowIds.indexOf(parseInt(a)) : -1;
+    const ib = scanData.windowIds ? scanData.windowIds.indexOf(parseInt(b)) : -1;
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+  });
 
   // Render a single group card / 渲染单个标签组卡片
   function renderGroupCard(ws, idx) {
@@ -394,15 +441,40 @@ function renderWorkspaces() {
     `;
   }
 
-  html += previewGroups.map((ws, i) => renderGroupCard(ws, i)).join('');
+  // Groups per window preview count / 每窗口预览标签组数
+  const GROUPS_PER_WINDOW = 3;
 
-  if (extraGroups.length > 0) {
-    html += `<div class="ws-tab-expand ws-group-expand" id="ws-group-expand-btn">▸ 展开更多标签组（还有 ${extraGroups.length} 个）</div>`;
-    html += `<div class="hidden" id="ws-group-extra">`;
-    html += extraGroups.map((ws, i) => renderGroupCard(ws, GROUP_PREVIEW_COUNT + i)).join('');
-    html += `<div class="ws-tab-expand ws-group-expand" id="ws-group-collapse-btn" style="text-align:center;">▾ 收起标签组</div>`;
-    html += `</div>`;
-  }
+  // Render each window section / 渲染每个窗口分区
+  sortedWindowIds.forEach((wid) => {
+    const groups = windowGroups[wid];
+    const label = getWindowLabel(wid);
+    const hasAlias = !!windowAliases[wid];
+    const previewGroups = groups.slice(0, GROUPS_PER_WINDOW);
+    const extraGroups = groups.slice(GROUPS_PER_WINDOW);
+
+    html += `
+      <div class="ws-window-section">
+        <div class="ws-window-header" data-window-id="${wid}">
+          <span class="ws-window-icon">🪟</span>
+          <span class="ws-window-label">${escapeHtml(label)}</span>
+          ${hasAlias ? '' : `<span class="ws-window-id">ID:${wid}</span>`}
+          <span class="ws-window-count">${groups.length} 组</span>
+          <span class="ws-window-edit" data-edit-window="${wid}" title="编辑窗口别名">✏️</span>
+          <span class="chevron ws-window-chevron">▼</span>
+        </div>
+        <div class="ws-window-content">
+          ${previewGroups.map(({ ws, idx }) => renderGroupCard(ws, idx)).join('')}
+          ${extraGroups.length > 0 ? `
+            <div class="ws-tab-expand ws-group-expand" data-expand-window="${wid}">▸ 展开更多标签组（还有 ${extraGroups.length} 个）</div>
+            <div class="hidden" id="ws-win-extra-${wid}">
+              ${extraGroups.map(({ ws, idx }) => renderGroupCard(ws, idx)).join('')}
+              <div class="ws-tab-expand ws-group-expand" data-collapse-window="${wid}" style="text-align:center;">▾ 收起标签组</div>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  });
 
   container.innerHTML = html;
 }
@@ -416,14 +488,18 @@ function renderUngroupedTabs() {
     return;
   }
 
-  container.innerHTML = '<div class="tab-list">' + scanData.ungrouped.map(tab => `
+  container.innerHTML = '<div class="tab-list">' + scanData.ungrouped.map(tab => {
+    const winLabel = tab.windowId ? getWindowLabel(tab.windowId) : '';
+    return `
     <div class="tab-item">
       <span class="tab-id">${tab.labelId}</span>
+      ${winLabel ? `<span class="window-badge" title="窗口 ID: ${tab.windowId}">${escapeHtml(winLabel)}</span>` : ''}
       <img class="tab-favicon" src="${tab.favIconUrl || ''}" onerror="this.style.display='none'" alt="">
       <span class="tab-label" data-jump-tab="${tab.tabId}" title="点击跳转到此标签页">${escapeHtml(tab.title)}</span>
       <span class="ws-tab-delete" data-delete-tab="${tab.tabId}" title="删除此标签页">✕</span>
     </div>
-  `).join('') + '</div>';
+  `;
+  }).join('') + '</div>';
 }
 
 function renderDebugInfo() {
@@ -494,14 +570,45 @@ function renderDuplicates() {
 
   section.classList.remove('hidden');
   container.innerHTML = scanData.duplicates.map(dup => `
-    <div class="dup-item">
-      <span class="dup-count">×${dup.count}</span>
-      <span class="dup-url" title="${escapeHtml(dup.url)}">${escapeHtml(dup.url)}</span>
+    <div class="dup-group">
+      <div class="dup-header">
+        <span class="dup-count">×${dup.count}</span>
+        <span class="dup-url" title="${escapeHtml(dup.url)}">${escapeHtml(dup.url)}</span>
+      </div>
+      <div class="dup-tabs">
+        ${dup.tabs.map(t => `
+          <div class="dup-tab-row">
+            <div class="dup-tab-item" data-jump-tab="${t.tabId}" title="点击跳转到此标签页">${t.pinned ? '📌 ' : '🔗 '}${escapeHtml(t.title)}</div>
+            <span class="ws-tab-delete ${t.pinned ? 'ws-tab-delete-disabled' : ''}" data-delete-tab="${t.tabId}" data-pinned="${t.pinned}" title="${t.pinned ? '固定标签不可删除' : '删除此标签页'}">✕</span>
+          </div>
+        `).join('')}
+      </div>
     </div>
   `).join('');
 }
 
 document.getElementById('btn-remove-dup').addEventListener('click', removeDuplicateTabs);
+
+// Event delegation for duplicate tab list: jump-to-tab, delete individual tab
+// 重复标签列表事件委托：跳转标签页、删除单个标签页
+document.getElementById('dup-list').addEventListener('click', async (e) => {
+  // Delete tab (check before jump to avoid conflict) / 删除标签（在跳转前检查避免冲突）
+  const deleteEl = e.target.closest('[data-delete-tab]');
+  if (deleteEl) {
+    e.stopPropagation();
+    if (deleteEl.dataset.pinned === 'true') return; // Skip pinned tabs / 跳过固定标签
+    const tabId = parseInt(deleteEl.dataset.deleteTab, 10);
+    if (!isNaN(tabId)) await deleteTabFromScan(tabId);
+    return;
+  }
+
+  // Jump to tab / 跳转到标签页
+  const jumpEl = e.target.closest('[data-jump-tab]');
+  if (jumpEl) {
+    const tabId = parseInt(jumpEl.dataset.jumpTab, 10);
+    if (!isNaN(tabId)) await jumpToTab(tabId);
+  }
+});
 
 async function removeDuplicateTabs() {
   if (scanData.duplicates.length === 0) return;
@@ -572,26 +679,49 @@ document.getElementById('ws-list').addEventListener('click', async (e) => {
     return;
   }
 
-  // Expand extra groups (pagination) / 展开更多标签组（分页）
-  const groupExpandBtn = e.target.closest('#ws-group-expand-btn');
-  if (groupExpandBtn) {
-    const extra = document.getElementById('ws-group-extra');
-    if (extra) {
-      extra.classList.remove('hidden');
-      groupExpandBtn.classList.add('hidden');
+  // Window header collapse/expand / 窗口分区折叠/展开
+  const windowHeader = e.target.closest('.ws-window-header');
+  if (windowHeader && !e.target.closest('.ws-window-edit')) {
+    const section = windowHeader.closest('.ws-window-section');
+    if (section) {
+      section.classList.toggle('collapsed');
+      const chevron = windowHeader.querySelector('.ws-window-chevron');
+      if (chevron) chevron.textContent = section.classList.contains('collapsed') ? '▶' : '▼';
     }
     return;
   }
 
-  // Collapse extra groups (pagination) / 收起更多标签组（分页）
-  const groupCollapseBtn = e.target.closest('#ws-group-collapse-btn');
-  if (groupCollapseBtn) {
-    const extra = document.getElementById('ws-group-extra');
-    const expandBtn = document.getElementById('ws-group-expand-btn');
+  // Expand extra groups within a window / 展开窗口内更多标签组
+  const winExpandEl = e.target.closest('[data-expand-window]');
+  if (winExpandEl) {
+    const wid = winExpandEl.dataset.expandWindow;
+    const extra = document.getElementById('ws-win-extra-' + wid);
+    if (extra) {
+      extra.classList.remove('hidden');
+      winExpandEl.classList.add('hidden');
+    }
+    return;
+  }
+
+  // Collapse extra groups within a window / 收起窗口内更多标签组
+  const winCollapseEl = e.target.closest('[data-collapse-window]');
+  if (winCollapseEl) {
+    const wid = winCollapseEl.dataset.collapseWindow;
+    const extra = document.getElementById('ws-win-extra-' + wid);
     if (extra) {
       extra.classList.add('hidden');
+      const expandBtn = document.querySelector('[data-expand-window="' + wid + '"]');
       if (expandBtn) expandBtn.classList.remove('hidden');
     }
+    return;
+  }
+
+  // Edit window alias / 编辑窗口别名
+  const editWinBtn = e.target.closest('[data-edit-window]');
+  if (editWinBtn) {
+    e.stopPropagation();
+    const wid = editWinBtn.dataset.editWindow;
+    showWindowAliasEditor(wid);
     return;
   }
 
@@ -624,6 +754,20 @@ document.getElementById('ws-list').addEventListener('click', async (e) => {
   const batchBtn = e.target.closest('#btn-export-selected');
   if (batchBtn) {
     await exportSelectedGroups();
+    return;
+  }
+
+  // Batch ungroup button / 批量取消组合按钮
+  const batchUngroupBtn = e.target.closest('#btn-batch-ungroup');
+  if (batchUngroupBtn) {
+    await batchUngroupSelected();
+    return;
+  }
+
+  // Batch delete button / 批量删除按钮
+  const batchDeleteBtn = e.target.closest('#btn-batch-delete');
+  if (batchDeleteBtn) {
+    showBatchDeleteConfirm();
     return;
   }
 
@@ -712,13 +856,30 @@ async function exportGroup(index) {
 // Update batch export button state / 更新批量导出按钮状态
 function updateBatchExportButton() {
   const checked = document.querySelectorAll('.ws-checkbox:checked');
-  const btn = document.getElementById('btn-export-selected');
-  if (btn) {
-    btn.disabled = checked.length === 0;
-    btn.textContent = checked.length > 0
-      ? `📤 批量导出选中 (${checked.length})`
-      : '📤 批量导出选中';
+  const hasSelection = checked.length > 0;
+  const count = checked.length;
+
+  // Update export button / 更新导出按钮
+  const exportBtn = document.getElementById('btn-export-selected');
+  if (exportBtn) {
+    exportBtn.disabled = !hasSelection;
+    exportBtn.textContent = hasSelection ? `📤 导出 (${count})` : '📤 导出';
   }
+
+  // Update batch ungroup button / 更新批量取消组合按钮
+  const ungroupBtn = document.getElementById('btn-batch-ungroup');
+  if (ungroupBtn) {
+    ungroupBtn.disabled = !hasSelection;
+    ungroupBtn.textContent = hasSelection ? `🔓 取消组合 (${count})` : '🔓 取消组合';
+  }
+
+  // Update batch delete button / 更新批量删除按钮
+  const deleteBtn = document.getElementById('btn-batch-delete');
+  if (deleteBtn) {
+    deleteBtn.disabled = !hasSelection;
+    deleteBtn.textContent = hasSelection ? `🗑️ 删除 (${count})` : '🗑️ 删除';
+  }
+
   // Update select-all checkbox state / 更新全选复选框状态
   const selectAll = document.getElementById('ws-select-all');
   if (selectAll) {
@@ -773,6 +934,162 @@ async function exportSelectedGroups() {
     }
     document.body.removeChild(textarea);
   }
+}
+
+// ---- Batch Ungroup / 批量取消组合 ----
+async function batchUngroupSelected() {
+  const checkboxes = document.querySelectorAll('.ws-checkbox:checked');
+  if (checkboxes.length === 0) return;
+
+  const indices = Array.from(checkboxes).map(cb => parseInt(cb.dataset.wsIndex, 10));
+  const allWs = getAllWorkspaces();
+  let allTabIds = [];
+  let successCount = 0;
+
+  for (const idx of indices) {
+    const ws = allWs[idx];
+    if (!ws || !ws.tabs || ws.tabs.length === 0) continue;
+    const tabIds = ws.tabs.map(t => t.tabId);
+    try {
+      await chrome.tabs.ungroup(tabIds);
+      allTabIds.push(...tabIds);
+      successCount++;
+    } catch (err) {
+      console.warn(`取消组合 "${ws.title}" 失败:`, err);
+    }
+  }
+
+  if (successCount > 0) {
+    showStatus('success', `已取消组合 ${successCount} 个标签组，${allTabIds.length} 个标签回归未分组`);
+    setTimeout(scanTabs, 300);
+  } else {
+    showStatus('error', '批量取消组合失败');
+  }
+}
+
+// ---- Batch Delete with Confirmation / 批量删除（带确认） ----
+function showBatchDeleteConfirm() {
+  const checkboxes = document.querySelectorAll('.ws-checkbox:checked');
+  if (checkboxes.length === 0) return;
+
+  const indices = Array.from(checkboxes).map(cb => parseInt(cb.dataset.wsIndex, 10));
+  const allWs = getAllWorkspaces();
+  let totalTabs = 0;
+  let groupNames = [];
+
+  for (const idx of indices) {
+    const ws = allWs[idx];
+    if (!ws || !ws.tabs) continue;
+    totalTabs += ws.tabs.length;
+    groupNames.push(ws.title);
+  }
+
+  if (totalTabs === 0) {
+    showStatus('warn', '选中的标签组没有标签');
+    return;
+  }
+
+  const modal = document.createElement('div');
+  modal.className = 'confirm-modal-overlay';
+  modal.innerHTML = `
+    <div class="confirm-modal">
+      <div class="confirm-modal-icon">⚠️</div>
+      <div class="confirm-modal-title">确认批量删除？</div>
+      <div class="confirm-modal-desc">
+        即将删除 <strong>${indices.length}</strong> 个标签组中的全部 <strong>${totalTabs}</strong> 个标签页：<br>
+        <span style="font-size:11px;color:#636e72;">${escapeHtml(groupNames.slice(0, 5).join('、'))}${groupNames.length > 5 ? ' 等' : ''}</span><br>
+        此操作不可撤销！
+      </div>
+      <div class="confirm-modal-actions">
+        <button class="btn btn-outline btn-sm" id="batch-confirm-cancel">取消</button>
+        <button class="btn btn-danger btn-sm" id="batch-confirm-delete">🗑️ 确认删除</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  document.getElementById('batch-confirm-cancel').addEventListener('click', () => {
+    document.body.removeChild(modal);
+  });
+  document.getElementById('batch-confirm-delete').addEventListener('click', async () => {
+    let allTabIds = [];
+    let successCount = 0;
+    for (const idx of indices) {
+      const ws = allWs[idx];
+      if (!ws || !ws.tabs) continue;
+      const tabIds = ws.tabs.map(t => t.tabId);
+      try {
+        await chrome.tabs.remove(tabIds);
+        allTabIds.push(...tabIds);
+        successCount++;
+      } catch (err) {
+        console.warn(`删除 "${ws.title}" 失败:`, err);
+      }
+    }
+    document.body.removeChild(modal);
+    if (successCount > 0) {
+      showStatus('success', `已删除 ${successCount} 个标签组，共 ${allTabIds.length} 个标签页`);
+      setTimeout(scanTabs, 300);
+    } else {
+      showStatus('error', '批量删除失败');
+    }
+  });
+}
+
+// ---- Window Alias Editor / 窗口别名编辑器 ----
+function showWindowAliasEditor(windowId) {
+  const wid = String(windowId);
+  const currentAlias = windowAliases[wid] || '';
+  const defaultLabel = getWindowLabel(wid);
+
+  const modal = document.createElement('div');
+  modal.className = 'confirm-modal-overlay';
+  modal.innerHTML = `
+    <div class="confirm-modal" style="max-width:320px;">
+      <div class="confirm-modal-icon">🪟</div>
+      <div class="confirm-modal-title">设置窗口别名</div>
+      <div class="confirm-modal-desc">
+        窗口 ID: <strong>${wid}</strong><br>
+        当前显示: <strong>${escapeHtml(defaultLabel)}</strong>
+      </div>
+      <input type="text" id="alias-input" placeholder="输入窗口别名（如：工作窗口、参考窗口）"
+        value="${escapeHtml(currentAlias)}"
+        style="width:100%;padding:8px 10px;border:1px solid #dfe6e9;border-radius:6px;font-size:13px;margin-bottom:12px;">
+      <div class="confirm-modal-actions">
+        <button class="btn btn-outline btn-sm" id="alias-clear">清除别名</button>
+        <button class="btn btn-outline btn-sm" id="alias-cancel">取消</button>
+        <button class="btn btn-primary btn-sm" id="alias-save">💾 保存</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const input = document.getElementById('alias-input');
+  input.focus();
+  input.select();
+
+  const closeModal = () => { document.body.removeChild(modal); };
+
+  document.getElementById('alias-cancel').addEventListener('click', closeModal);
+  document.getElementById('alias-save').addEventListener('click', async () => {
+    const alias = input.value.trim();
+    await saveWindowAlias(wid, alias);
+    closeModal();
+    renderWorkspaces();
+    renderUngroupedTabs();
+    showStatus('success', alias ? `已设置窗口别名: ${alias}` : '已恢复默认窗口名称');
+  });
+  document.getElementById('alias-clear').addEventListener('click', async () => {
+    await saveWindowAlias(wid, '');
+    closeModal();
+    renderWorkspaces();
+    renderUngroupedTabs();
+    showStatus('info', '已清除窗口别名');
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('alias-save').click();
+    if (e.key === 'Escape') closeModal();
+  });
 }
 
 // Import tab group / 导入标签组
@@ -2347,6 +2664,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadAIConfigs();
   await loadPromptTemplate();
   await loadAIRule();
+  await loadWindowAliases();
   renderConfigSelector();
   if (currentConfigId) fillConfigForm(getCurrentConfig());
   else clearConfigForm();
