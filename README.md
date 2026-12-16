@@ -1,5 +1,7 @@
 # TabStitch
 
+[下载 v3.3.0 · Download ZIP](https://github.com/DragonTeng/TabStitch/releases/download/v3.3.0/TabStitch-v3.3.0.zip) · [更新日志 · Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/DragonTeng/TabStitch/releases)
+
 在 Edge 或 Chrome 侧栏中搜索标签、清理重复页、整理分组。**按网站分组无需 API Key**。也可以让 AI 按项目或用途提出建议，预览后再执行。
 
 Search tabs, review duplicates and organize groups in the Edge or Chrome side panel. Group by hostname locally without a key, or use an AI provider to suggest groups by project or purpose.
@@ -14,7 +16,7 @@ Search tabs, review duplicates and organize groups in the Edge or Chrome side pa
 
 ## 快速开始
 
-1. [下载源码 ZIP](https://github.com/DragonTeng/TabStitch/archive/refs/heads/main.zip) 并解压，或使用下方 Git 命令克隆项目。无需构建。
+1. 下载并解压 [TabStitch-v3.3.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.3.0/TabStitch-v3.3.0.zip)，或使用下方 Git 命令克隆项目。无需构建。
 2. 打开 `edge://extensions/` 或 `chrome://extensions/`，开启**开发人员模式**，点击**加载解压缩的扩展**，选择包含 `manifest.json` 的目录。
 3. 在同一窗口打开同一网站的两个未分组网页，点击工具栏上的 TabStitch 图标。选择 **AI 整理 → 整理未分组 → 按网站 → 生成本地建议**。
 4. 在**建议**页检查标签和组名，点击**执行所选**。已安装的用户更新源码后，在扩展管理页重新加载即可。
@@ -25,7 +27,7 @@ Search tabs, review duplicates and organize groups in the Edge or Chrome side pa
 git clone https://github.com/DragonTeng/TabStitch.git
 ```
 
-1. Clone the repository or extract the [source ZIP](https://github.com/DragonTeng/TabStitch/archive/refs/heads/main.zip). No build step is required.
+1. Extract [TabStitch-v3.3.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.3.0/TabStitch-v3.3.0.zip) or clone the repository. No build step is required.
 2. Open `edge://extensions/` or `chrome://extensions/`, enable **Developer mode**, choose **Load unpacked** and select the directory containing `manifest.json`.
 3. Open two ungrouped pages with the same hostname in one window. In the TabStitch panel, choose **AI 整理 → 整理未分组 → 按网站 → 生成本地建议**.
 4. Review the proposed group, edit its name if needed and click **执行所选** to apply the selected actions.

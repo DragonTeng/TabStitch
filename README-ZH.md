@@ -4,11 +4,11 @@
 
 ## 安装和更新
 
-1. [下载源码 ZIP](https://github.com/DragonTeng/TabStitch/archive/refs/heads/main.zip) 并解压，或用 `git clone https://github.com/DragonTeng/TabStitch.git` 克隆仓库。
+1. 下载并解压 [TabStitch-v3.3.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.3.0/TabStitch-v3.3.0.zip)，或用 `git clone https://github.com/DragonTeng/TabStitch.git` 克隆仓库。
 2. 打开 `edge://extensions/` 或 `chrome://extensions/`，启用**开发人员模式**。
 3. 点击**加载解压缩的扩展**，选择直接包含 `manifest.json` 的文件夹。将 TabStitch 固定到工具栏，点击图标打开侧栏。
 
-更新时，在原安装目录更新源码，然后在扩展管理页点击 TabStitch 的重新加载按钮，重新打开侧栏。只点侧栏右上角的刷新按钮会重新扫描标签，无法加载新版代码。
+更新时，将新版文件解压到原安装目录，或在源码目录拉取更新。请一起更新所有脚本和样式。在扩展管理页点击 TabStitch 的重新加载按钮，确认版本显示为 **3.3.0**，再打开侧栏。侧栏右上角的刷新按钮只重新扫描标签。[查看更新日志](CHANGELOG.md)
 
 ## 第一次使用
 

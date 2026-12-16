@@ -4,11 +4,11 @@
 
 ## Install and update
 
-1. Extract the [source ZIP](https://github.com/DragonTeng/TabStitch/archive/refs/heads/main.zip) or run `git clone https://github.com/DragonTeng/TabStitch.git`.
+1. Extract [TabStitch-v3.3.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.3.0/TabStitch-v3.3.0.zip) or run `git clone https://github.com/DragonTeng/TabStitch.git`.
 2. Open `edge://extensions/` or `chrome://extensions/` and enable **Developer mode**.
 3. Click **Load unpacked**, choose the directory that directly contains `manifest.json` and pin TabStitch to the toolbar. Click the icon to open the side panel.
 
-To update, replace the source files in the original directory, reload TabStitch on the extensions page and reopen the panel. The refresh button inside the panel only rescans tabs.
+To update, extract all files into the original installation directory or pull the latest source. Reload TabStitch on the extensions page, check for version **3.3.0** and reopen the panel. The refresh button inside the panel only rescans tabs. [Read the changelog](CHANGELOG.md)
 
 ## First run
 
