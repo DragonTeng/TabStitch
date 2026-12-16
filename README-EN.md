@@ -1,243 +1,149 @@
-# TabStitch
+# TabStitch user guide
 
-> AI-powered browser tab management extension for Microsoft Edge & Chrome.
+[Overview and screenshots](README.md) · [中文](README-ZH.md) · [AI configuration](#ai-configuration) · [Data and permissions](#data-and-permissions) · [Troubleshooting](#troubleshooting) · [Development and testing](#development-and-testing)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Browser: Edge](https://img.shields.io/badge/Browser-Edge-blue.svg)](https://www.microsoft.com/edge)
-[![Browser: Chrome](https://img.shields.io/badge/Browser-Chrome-green.svg)](https://www.google.com/chrome)
-[![Manifest: V3](https://img.shields.io/badge/Manifest-V3-green.svg)](https://developer.chrome.com/docs/extensions/mv3/intro/)
-[![Version: 3.2.1](https://img.shields.io/badge/Version-3.2.1-purple.svg)]()
+## Install and update
 
-**English** | [中文](README-ZH.md)
+1. Extract the [source ZIP](https://github.com/DragonTeng/TabStitch/archive/refs/heads/main.zip) or run `git clone https://github.com/DragonTeng/TabStitch.git`.
+2. Open `edge://extensions/` or `chrome://extensions/` and enable **Developer mode**.
+3. Click **Load unpacked**, choose the directory that directly contains `manifest.json` and pin TabStitch to the toolbar. Click the icon to open the side panel.
 
----
+To update, replace the source files in the original directory, reload TabStitch on the extensions page and reopen the panel. The refresh button inside the panel only rescans tabs.
 
-## Table of Contents
+## First run
 
-- [Features](#features)
-- [Install](#install)
-- [Usage Guide](#usage-guide)
-- [AI Configuration](#ai-configuration)
-- [Supported AI Providers](#supported-ai-providers)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Limitations](#limitations)
-- [License](#license)
+Open two different pages on a site you use, both in the same window. Leave them ungrouped and unpinned. The interface is in Chinese.
 
----
+1. Choose **AI 整理 → 整理未分组 → 按网站 → 生成本地建议** to generate local suggestions without a key.
+2. If exactly one existing group contains only pages from this hostname, TabStitch suggests joining it. If there are no matches, two or more pages can form a new group.
+3. In **建议**, click titles to inspect the pages, edit the proposed name or deselect suggestions. Click **执行所选** to apply your selection.
 
-## Features
-
-### Tab Scanning & Management
-- **Auto Scan** — Automatically scans all open tabs on launch, categorizing them into grouped / ungrouped / internal pages
-- **Clickable Tabs** — Every tab in the scan results is clickable to jump directly to it
-- **Tab Deletion** — Delete individual tabs directly from the scan results (grouped, ungrouped, and duplicate tabs)
-- **Tab Group Operations** — Ungroup (return tabs to ungrouped) or delete an entire tab group (with confirmation dialog)
-- **Batch Operations** — Select all tab groups and batch ungroup or batch delete (with confirmation)
-- **Expand/Collapse** — Each tab group shows 3 tabs by default with expand/collapse; each window shows 3 groups by default with pagination
-- **Window Separation** — Groups tabs by windowId in multi-window scenarios, with custom window alias support
-- **Tab Count Breakdown** — Shows total / grouped / ungrouped / internal page counts with explanatory tooltip
-
-### AI Analysis
-- **Analyze & Merge Tabs** — AI analyzes ungrouped tabs and suggests grouping, closing, or moving actions with reasons
-- **Analyze Mergeable Groups** — AI examines existing tab groups and identifies similar/duplicate groups that can be merged
-- **AI Grouping Rules** — Choose how AI groups tabs: by domain, by function, AI-decided, or custom rules
-- **Prompt Template Editing** — View and customize both the tab analysis prompt and the group merge analysis prompt
-- **Conflict Resolution** — Automatically filters logically conflicting merge suggestions (a group can't be both source and target)
-
-### Suggestion Execution
-- **Unified Suggestion Display** — Tab suggestions and group merge suggestions shown in one unified panel with combined statistics
-- **Individual or Batch Execution** — Execute suggestions one by one or all at once (includes both tab actions and group merges)
-- **Clickable Tab Links** — Each suggested tab is clickable to jump to it before executing
-
-### Cross-Workspace Migration
-- **Multi-Select Export** — Select multiple tab groups and export them together as JSON to clipboard
-- **Batch Import** — Paste exported JSON (single or multiple groups), preview, and import in one click
-
-### Other Features
-- **Duplicate Tab Detection** — Automatically detects duplicate tabs by URL. Each duplicate tab is clickable to jump and individually deletable
-- **Sidebar Mode** — Runs as a persistent Edge/Chrome Side Panel, staying open while you browse
-- **Multi-AI Provider Support** — Supports DeepSeek, Kimi, Qwen, OpenAI, and any OpenAI-compatible API proxy
-- **Debug Panel** — View the full AI prompt and raw API response for troubleshooting
-- **API URL Suffix Preview** — Visual indicator shows the auto-appended `/v1/chat/completions` path as you type
-
----
-
-## Install
-
-### Method 1: From ZIP Package
-
-1. Get the `TabStitch-v3.2.1.zip` file
-2. Unzip it to any folder on your computer
-3. Open `edge://extensions/` in Microsoft Edge (or `chrome://extensions/` in Google Chrome)
-4. Enable **Developer mode** (toggle in the bottom left or top right)
-5. Click **Load unpacked** and select the unzipped folder
-6. Pin TabStitch to your toolbar for quick access
-
-### Method 2: From Source (Git Clone)
-
-```bash
-git clone https://github.com/DragonTeng/TabStitch.git
-```
-
-Then follow steps 3-6 from Method 1, selecting the cloned `TabStitch` folder.
-
----
+Hostname matching treats `docs.example.com` and `shop.example.com` separately. The local rule skips a hostname when multiple existing groups match.
 
 ## Usage Guide
 
-### Step 1: Scan Tabs
+### Tab overview
 
-Click the TabStitch icon in the toolbar to open the sidebar. Tabs are auto-scanned on open.
+The panel scans regular browser windows when opened. Refresh when the browser changes. Search by title, URL or group name. Counts follow the search.
 
-**Scan results include:**
+- **未分组 (Ungrouped)** lists web pages outside groups. Click a title to switch tabs. The × immediately closes an unpinned tab.
+- **标签组 (Groups)** lists groups by window. Use the pencil to name a window. Select groups to export, ungroup or close them. Ungrouping keeps pages open. Closing a group requires confirmation. Search matches entire groups, including all their pages.
+- **重复 (Duplicates)** compares addresses while ignoring URL fragments. Review the proposed removals carefully, since some sites use fragments for navigation. Cleanup keeps pinned pages and otherwise prefers an active copy.
 
-| Section | Description |
-|---------|-------------|
-| Tab Groups | All currently open tab groups, organized by window. Each window shows 3 groups by default (expandable). Each group shows 3 tabs (expandable), with click-to-jump, delete tab, ungroup, and delete group actions |
-| Ungrouped Tabs | Tabs not in any group, with window badge. Each is clickable to jump and has a delete button |
-| Duplicate Tabs | Appears when duplicate URLs are detected. Each duplicate tab is clickable to jump and individually deletable. Also supports one-click cleanup |
+### AI analysis
 
-> **About tab counts:** Total = Grouped + Ungrouped + Internal Pages. Internal pages (edge://, chrome://, extension pages) are excluded from AI analysis.
+1. Click **AI 整理** and select all windows or one window. Each suggestion stays within one window. Pinned tabs, non-HTTP(S) pages and groups containing either are excluded.
+2. Choose **整理未分组** to organize loose tabs or **合并相似组** to compare existing groups. Merging requires two eligible groups in one window.
+3. Choose a grouping mode for loose tabs. The panel remembers your preference.
 
-**Tab group card actions:**
-- **🔗 Click tab title** — Jump to that tab
-- **✕ (red)** — Delete that individual tab
-- **🔓 Ungroup** — Remove the group; tabs return to ungrouped
-- **🗑️ Delete** — Close all tabs in this group (requires confirmation)
-- **📤 Export** — Export this group to clipboard
-- **☑ Checkbox** — Select for batch operations
+| Mode | Behavior |
+|---|---|
+| 智能推荐 | Infer projects and topics from titles, sites and groups |
+| 按网站 | Match exact hostnames locally without a key. Join a unique matching single-site group or create a group for two or more pages from one site |
+| 按用途 | Classify by purpose such as development, reading or shopping |
+| 自定义 | Specify a rule such as keeping client projects separate |
 
-**Batch operation bar:**
-- **☑ Select All** — Select/deselect all tab groups
-- **🔓 Ungroup** — Batch ungroup selected tab groups
-- **🗑️ Delete** — Batch delete all tabs in selected groups (requires confirmation)
-- **📤 Export** — Batch export selected groups to clipboard
+4. For online analysis, use the settings gear to select a provider and model, enter a key and click **保存并使用**.
+5. Expand **预览发送内容** to review the prompt. Requests include rules, temporary identifiers, page titles, hostnames and group names. Each group contributes up to six sample pages. Only hostnames are extracted from URL fields. Titles, group names and custom instructions may still contain private information.
+6. Click **生成整理建议**. You can cancel pending requests. Check the debug section for failed or malformed responses. Redact private information before sharing any debug text.
 
-### Step 2: AI Analysis
+### Review suggestions
 
-#### 2.1 Configure AI
+- Generating suggestions leaves tabs unchanged. Click titles to inspect pages, expand destination previews or rename proposed groups.
+- Apply individual suggestions or select several and click **执行所选**. Closing suggestions require opt-in, start unchecked and require confirmation before closing any page.
+- Rerunning a task replaces its suggestions and keeps compatible pending suggestions from the other task, even across scope changes. Check window names before applying a batch.
+- The extension checks tab identities, locations and group membership before execution. A failed action shows an error and stays pending.
 
-1. Click the **"2. AI Analysis"** step pill at the top
-2. Expand **⚙️ AI Settings** at the bottom
-3. Select an AI provider and enter your API Key
-4. Select a model from the dropdown or type a custom model name
-5. If using a proxy/relay, enter the API address — the suffix badge shows what path will be auto-appended
-6. Click **💾 Save** and give it an alias
+### Cross-workspace migration
 
-> The API URL input has a live suffix preview:
-> - Empty or normal URL → shows `/v1/chat/completions` (grey)
-> - URL ending with `/v1` → shows `/chat/completions` (green)
-> - URL with full path → suffix hidden, shows "✓"
+Export one or more groups from **标签组**. The clipboard receives names, colors and full URLs. In a different workspace or window, click **导入** to preview groups, edit names and confirm. You can also paste exported JSON or one URL per line. Only HTTP(S) addresses are imported. Source tabs remain open.
 
-#### 2.2 Choose Grouping Rules
+## AI configuration
 
-In the **📋 Grouping Rules** panel, select how AI should group tabs:
+Open the settings gear and use **当前配置** to select an existing profile or create one. Choose a provider, enter a key, select a model and check the complete request address. Click **保存并使用** to save and activate the profile, including when switching profiles. A typed model name overrides the dropdown.
 
-| Rule | Description |
-|------|-------------|
-| 🌐 By Domain | Group tabs by the same website/domain |
-| 🧩 By Function | Group by functional purpose (email, coding, social, shopping, etc.) |
-| 🤖 AI Decides | Let AI decide based on all factors (default) |
-| ✏️ Custom | Type your own grouping criteria |
+These are the defaults in [settings.js](settings.js). Model availability depends on your account.
 
-Click **💾 Save Rule** to persist your choice.
+| Provider | Extension default | Key management |
+|---|---|---|
+| DeepSeek | `deepseek-chat` | [DeepSeek](https://platform.deepseek.com/api_keys) |
+| Kimi | `moonshot-v1-8k` | [Moonshot](https://platform.moonshot.cn/console/api-keys) |
+| Qwen | `qwen-turbo` | [DashScope](https://dashscope.console.aliyun.com/apiKey) |
+| OpenAI | `gpt-5.4-mini` | [OpenAI](https://platform.openai.com/api-keys) |
+| Custom | Enter manually | Use a key for your chosen Chat Completions-compatible endpoint |
 
-#### 2.3 Run Analysis
+### Custom endpoints
 
-- **⚡ Analyze & Merge Tabs** — Analyzes ungrouped tabs and suggests grouping actions
-- **🔍 Analyze Mergeable Groups** — Examines existing tab groups and finds similar ones to merge
+Both `https://api.example.com` and `https://api.example.com/v1` resolve to `https://api.example.com/v1/chat/completions`. A full endpoint ending in `/chat/completions` is used directly. A relay receives both the key and the request content.
 
-> You can run both analyses. Results accumulate in Step 3.
+### Prompt templates and response format
 
-#### 2.4 Prompt Templates
+Open **AI 设置 → 高级设置** for separate organization and merge templates. The extension automatically appends missing data placeholders. After resetting a template with **恢复默认**, click **保存模板** to apply it. Local grouping skips these templates.
 
-Expand **📝 Prompt Templates** to view and edit:
-- **Tab Merge Prompt Template** — Controls how AI analyzes ungrouped tabs. Uses `{{EXISTING_GROUPS}}` and `{{UNGROUPED_TABS}}` placeholders
-- **Group Merge Prompt Template** — Controls how AI finds mergeable groups. Uses `{{EXISTING_GROUPS}}` placeholder
+- `{{EXISTING_GROUPS}}` supplies groups and sample tabs for both tasks.
+- `{{UNGROUPED_TABS}}` supplies loose pages for the organization task only.
+- Use the IDs in the current prompt. Assign each tab at most once and keep each action within a single window. Return `[]` for no suggestions.
 
-Click **💾 Save Template** to persist, or **↩️ Reset to Default** to reset.
+Example response for ungrouped tabs
 
-### Step 3: Execute Suggestions
+```json
+[
+  {"action":"move","tab":"T1","workspace":"G1","reason":"Project documentation"},
+  {"action":"newgroup","tabs":["T2","T3"],"workspace":"Trip planning","reason":"Hotel and transport for the same trip"}
+]
+```
 
-The unified suggestion panel shows:
-- **Top stats bar** — Total suggestion count with breakdown (e.g., "8 suggestions | 📋 Tabs 5 | 🔗 Merges 3")
-- **Tab Suggestions** — AI grouping suggestions (move / close / new group) with reasons
-- **Group Merge Suggestions** — Merge suggestions showing source → target with one-click merge
+Example merge response moving the contents of G2 into G1 and keeping G1
 
-**Execution options:**
-- **⚡ Execute All** — Executes all tab suggestions AND all merge suggestions in sequence
-- **Individual execute** — Click the button on each suggestion card
-- **🔗 One-click merge** — On each merge suggestion, merges source group into target group
+```json
+[{"source":"G2","target":"G1","reason":"Both groups cover the same product"}]
+```
 
-### Cross-Workspace Migration
+## Data and permissions
 
-1. In the scan results, select tab groups via checkboxes (or click **Select All**)
-2. Click **📤 Batch Export Selected** — all selected groups are copied to clipboard as JSON
-3. You can also export a single group by clicking its **📤 Export** button
-4. Switch to another Edge Workspace or window
-5. Click **📥 Import Tab Group (from Clipboard)**
-6. Preview the data, enter group names if needed, click import
+| Action | Data handling |
+|---|---|
+| Overview, search and local grouping | Tab and group permissions allow the extension to read titles, URLs, window and group details. Local grouping makes no model requests. The overview may load site icons. |
+| Save settings | API keys, profiles, templates, grouping preferences and window aliases stay in `chrome.storage.local`. TabStitch applies no additional encryption to keys. Delete a profile in AI settings to remove its saved key. |
+| Online analysis | The configured endpoint receives the prompt and authentication information. The extension extracts hostnames from URL fields and truncates titles and group names. It does not read page bodies. Titles, names and custom templates may still contain sensitive information. |
+| Import and export | Clicking import reads the clipboard. Export writes group names, colors, full URLs and export times. Avoid sharing exports containing private links or tokens. |
 
----
+The [manifest](manifest.json) includes `https://*/*` to support custom HTTPS endpoints. Model requests start only when you generate online suggestions. Cancelling stops the local request but cannot recall data already sent.
 
-## AI Configuration
+## Troubleshooting
 
-### Quick Start with DeepSeek
+| Symptom | What to check |
+|---|---|
+| More tabs are analyzed than appear in search | Search filters the overview only. Choose the analysis window separately and preview the prompt. |
+| No local suggestions | Check the hostname, window, pin status and existing groups. A single loose page needs a matching group. |
+| Merging is disabled | One window needs at least two eligible groups. A group containing a pinned tab or a non-HTTP(S) page is excluded. |
+| Request failed | For 401 check the key, 403 check access, 404 check the endpoint and model, and 429 check usage limits or request frequency. |
+| Timeout or incomplete response | Requests time out after 90 seconds. Try one window. Inspect the debug view for a complete JSON array. Redact debug text before sharing. |
+| Tab or group changed | Refresh and analyze again. Batches apply actions individually. Successful actions remain applied if another action fails. |
+| Keep pages open when removing a group | Choose **取消组合** to ungroup. **关闭整组** closes every page in the group. The extension has no one-click undo. |
 
-1. Get an API Key from [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys)
-2. In TabStitch → AI Settings → Provider: select **DeepSeek**
-3. Paste your API Key, select model `deepseek-chat` (DeepSeek-V3)
-4. Click Save. You're ready to analyze!
+## Development and testing
 
-### Using a Proxy/Relay
+TabStitch uses Manifest V3, HTML, CSS and JavaScript modules with no build step. Run the tests from the repository root with Node.js 22.7 or later. No API key is required.
 
-1. In AI Settings, select any provider (or **Custom**)
-2. In the **API Address** field, enter your proxy domain (e.g., `https://your-proxy.com`)
-3. The suffix badge shows what path will be appended — no need to type it manually
-4. Enter your proxy API Key and model name
-
-### Multiple Configurations
-
-- Create multiple AI configs with different aliases (e.g., "My DeepSeek", "GPT-5.6 Proxy")
-- Switch between them via the config dropdown
-
----
-
-## Supported AI Providers
-
-| Provider | Models | Default | Key URL |
-|----------|--------|---------|---------|
-| DeepSeek | deepseek-chat (V3), deepseek-reasoner (R1) | deepseek-chat | platform.deepseek.com/api_keys |
-| Kimi (Moonshot) | moonshot-v1-8k/32k/128k | moonshot-v1-8k | platform.moonshot.cn |
-| Qwen (Alibaba) | qwen-turbo, qwen-plus, qwen-max | qwen-turbo | dashscope.console.aliyun.com |
-| OpenAI | gpt-5.6, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-4o | gpt-5.6 | platform.openai.com/api-keys |
-| Custom | Any OpenAI-compatible model | — | — |
-
-> All providers support manual model name input and proxy/relay addresses.
-
----
-
-## Tech Stack
-
-- **Manifest V3** — Chrome Extension Platform
-- **Side Panel API** — Persistent sidebar (`chrome.sidePanel`)
-- **Tabs API** — Tab querying, activation, and deletion (`chrome.tabs`)
-- **Tab Groups API** — Group management, ungroup, merge (`chrome.tabGroups`, `chrome.tabs.group`)
-- **Storage API** — Local persistence for AI configs, prompt templates, grouping rules, window aliases (`chrome.storage.local`)
-- **Clipboard API** — Export/import tab groups (`navigator.clipboard`)
-- **OpenAI-compatible API** — Standardized AI integration via `fetch`
-
----
-
-## Project Structure
+```bash
+node --test tests/analysis.test.mjs
+```
 
 ```
 TabStitch/
 ├── manifest.json      # Extension manifest (V3)
 ├── background.js      # Service worker (side panel open-on-click for Chrome)
-├── sidepanel.html     # Sidebar UI structure + CSS
-├── sidepanel.js       # All extension logic
+├── sidepanel.html     # Panel structure
+├── sidepanel.css      # Responsive and dark theme styles
+├── sidepanel.js       # Navigation, analysis and review
+├── overview.js        # Scan, search, group management and migration
+├── analysis.js        # Local grouping, prompts, validation and execution
+├── settings.js        # Local configuration and model requests
+├── ui.js              # Icons, dialogs and feedback
+├── tests/             # Analysis tests
+├── docs/images/       # Panel screenshots
+├── README.md          # Quick start
 ├── icon.png           # Extension icon
 ├── LICENSE            # MIT License
 ├── README-ZH.md       # Chinese documentation
@@ -245,40 +151,6 @@ TabStitch/
 └── .gitignore         # Git ignore rules
 ```
 
----
+The test suite covers local grouping, prompt generation, parsing, cross-window conflicts and validation before execution. After panel changes, reload the extension and use test tabs to check both themes, narrow layouts, cancellation and partial execution. Assess live model quality separately.
 
-## Development
-
-No build step required — TabStitch uses vanilla HTML/CSS/JS.
-
-```bash
-# Clone the repo
-git clone https://github.com/DragonTeng/TabStitch.git
-
-# Make changes to sidepanel.html / sidepanel.js
-
-# Reload in Edge: edge://extensions/ → click refresh icon on TabStitch card
-# Reload in Chrome: chrome://extensions/ → click refresh icon on TabStitch card
-```
-
----
-
-## Limitations
-
-- **Edge Workspaces API** — No public extension API for Edge Workspaces. TabStitch can only access tabs in the currently active workspace. Cross-workspace migration is handled via clipboard export/import.
-- **AI Response Variability** — Different AI models may return varying JSON formats. TabStitch includes robust parsing with fallbacks, but occasional parsing failures may occur with less capable models.
-- **Merge Conflict Filtering** — While TabStitch automatically filters logically conflicting merge suggestions, AI may occasionally suggest suboptimal groupings. Always review before executing.
-
----
-
-## License
-
-[MIT](LICENSE) — © 2026 DragonTeng
-
----
-
-## Contributing
-
-Issues and pull requests are welcome!
-
-- GitHub: [DragonTeng/TabStitch](https://github.com/DragonTeng/TabStitch)
+[Report an issue](https://github.com/DragonTeng/TabStitch/issues) · [MIT license](LICENSE)

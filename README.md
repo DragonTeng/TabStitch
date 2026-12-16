@@ -1,36 +1,45 @@
 # TabStitch
 
-> AI-powered browser tab management extension for Microsoft Edge & Chrome.
-> AI 驱动的浏览器标签管理扩展，适用于 Microsoft Edge 和 Chrome。
+在 Edge 或 Chrome 侧栏中搜索标签、清理重复页、整理分组。**按网站分组无需 API Key**。也可以让 AI 按项目或用途提出建议，预览后再执行。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Browser: Edge](https://img.shields.io/badge/Browser-Edge-blue.svg)](https://www.microsoft.com/edge)
-[![Browser: Chrome](https://img.shields.io/badge/Browser-Chrome-green.svg)](https://www.google.com/chrome)
-[![Manifest: V3](https://img.shields.io/badge/Manifest-V3-green.svg)](https://developer.chrome.com/docs/extensions/mv3/intro/)
-[![Version: 3.2.1](https://img.shields.io/badge/Version-3.2.1-purple.svg)]()
+Search tabs, review duplicates and organize groups in the Edge or Chrome side panel. Group by hostname locally without a key, or use an AI provider to suggest groups by project or purpose.
 
----
+[中文使用指南](README-ZH.md) · [English guide](README-EN.md) · [故障排查](README-ZH.md#常见问题) · [Troubleshooting](README-EN.md#troubleshooting) · [MIT](LICENSE)
 
-## Documentation | 文档
+| 标签总览 · Overview | AI 分析 · Analysis | 建议 · Review |
+| :---: | :---: | :---: |
+| ![搜索标签、网址或组名](docs/images/overview.png) | ![选择窗口和分组方式](docs/images/analysis.png) | ![查看目标组并勾选要执行的建议](docs/images/ai-results.png) |
 
-- [中文文档 (Chinese)](README-ZH.md)
-- [English Documentation](README-EN.md)
+截图使用测试页面和模拟建议。Screenshots use sample tabs and simulated suggestions.
 
----
+## 快速开始
 
-## Quick Start | 快速开始
+1. [下载源码 ZIP](https://github.com/DragonTeng/TabStitch/archive/refs/heads/main.zip) 并解压，或使用下方 Git 命令克隆项目。无需构建。
+2. 打开 `edge://extensions/` 或 `chrome://extensions/`，开启**开发人员模式**，点击**加载解压缩的扩展**，选择包含 `manifest.json` 的目录。
+3. 在同一窗口打开同一网站的两个未分组网页，点击工具栏上的 TabStitch 图标。选择 **AI 整理 → 整理未分组 → 按网站 → 生成本地建议**。
+4. 在**建议**页检查标签和组名，点击**执行所选**。已安装的用户更新源码后，在扩展管理页重新加载即可。
+
+## Quick start
 
 ```bash
 git clone https://github.com/DragonTeng/TabStitch.git
 ```
 
-1. Open `edge://extensions/` (Edge) or `chrome://extensions/` (Chrome)
-2. Enable **Developer mode**
-3. Click **Load unpacked**, select the `TabStitch` folder
-4. Click the TabStitch icon to open the sidebar
+1. Clone the repository or extract the [source ZIP](https://github.com/DragonTeng/TabStitch/archive/refs/heads/main.zip). No build step is required.
+2. Open `edge://extensions/` or `chrome://extensions/`, enable **Developer mode**, choose **Load unpacked** and select the directory containing `manifest.json`.
+3. Open two ungrouped pages with the same hostname in one window. In the TabStitch panel, choose **AI 整理 → 整理未分组 → 按网站 → 生成本地建议**.
+4. Review the proposed group, edit its name if needed and click **执行所选** to apply the selected actions.
 
----
+## 数据与权限 · Data and permissions
 
-## License
+在线分析前可预览发送给服务商的提示词。导出标签组会把完整网址复制到剪贴板。详见[数据与权限](README-ZH.md#数据与权限)。
 
-[MIT](LICENSE) — © 2026 DragonTeng
+Review the prompt before online analysis. Group exports copy full URLs to the clipboard. See [data and permissions](README-EN.md#data-and-permissions).
+
+## 开发 · Development
+
+[开发与测试](README-ZH.md#开发与测试) · [Development and testing](README-EN.md#development-and-testing)
+
+```bash
+node --test tests/analysis.test.mjs
+```

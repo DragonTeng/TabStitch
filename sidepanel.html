@@ -1,1080 +1,145 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TabStitch</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    width: 100%;
-    min-width: 280px;
-    max-height: 100vh;
-    overflow-y: auto;
-    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
-    background: #f5f7fa;
-    color: #2d3436;
-    font-size: 13px;
-    line-height: 1.6;
-  }
-
-  .header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: #fff;
-    padding: 8px 14px;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .header h1 { font-size: 13px; font-weight: 700; }
-  .header p { font-size: 11px; opacity: 0.9; }
-
-  .container { padding: 12px 14px; }
-
-  .section {
-    background: #fff;
-    border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 10px;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-  }
-  .section-title {
-    font-size: 14px;
-    font-weight: 700;
-    color: #2d3436;
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid #eee;
-  }
-  .section-title .icon { font-size: 16px; }
-  .section-title .count {
-    background: #667eea;
-    color: #fff;
-    font-size: 11px;
-    padding: 1px 8px;
-    border-radius: 20px;
-    margin-left: auto;
-  }
-  .section-title .chevron {
-    font-size: 11px;
-    color: #b2bec3;
-    margin-left: 8px;
-    transition: transform 0.2s;
-  }
-  .section-title.collapsed .chevron { transform: rotate(-90deg); }
-  .section-content {
-    overflow: hidden;
-    transition: max-height 0.25s ease-out;
-    max-height: 99999px;
-  }
-  .section-content.collapsed {
-    max-height: 0;
-  }
-
-  /* Tab group card */
-  .ws-card {
-    background: #f9f9ff;
-    border: 1px solid #e8e8f0;
-    border-radius: 8px;
-    padding: 10px 12px;
-    margin-bottom: 8px;
-  }
-  .ws-name {
-    font-weight: 600;
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 4px;
-    flex-wrap: wrap;
-  }
-  .ws-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    display: inline-block;
-    flex-shrink: 0;
-  }
-  .ws-tabs { font-size: 12px; color: #636e72; }
-  .ws-tab-item {
-    padding: 2px 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    cursor: pointer;
-    color: #0984e3;
-    transition: background 0.15s;
-    border-radius: 4px;
-    padding-left: 4px;
-  }
-  .ws-tab-item:hover { background: #ebf5ff; }
-  .ws-tab-more { color: #a29bfe; font-style: italic; }
-
-  /* Tab row with delete button / 带删除按钮的标签行 */
-  .ws-tab-row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 0;
-  }
-  .ws-tab-row .ws-tab-item { flex: 1; min-width: 0; }
-  .ws-tab-delete {
-    color: #e17055;
-    cursor: pointer;
-    font-size: 12px;
-    padding: 2px 6px;
-    border-radius: 4px;
-    flex-shrink: 0;
-    transition: background 0.15s;
-    user-select: none;
-  }
-  .ws-tab-delete:hover { background: #fab1a0; color: #fff; }
-  .ws-tab-expand {
-    color: #667eea;
-    cursor: pointer;
-    font-size: 11px;
-    font-style: italic;
-    padding: 4px 0;
-    user-select: none;
-  }
-  .ws-tab-expand:hover { text-decoration: underline; }
-  .ws-tab-extra { margin-top: 4px; }
-
-  /* Group-level expand / 标签组级别展开 */
-  .ws-group-expand {
-    text-align: center;
-    padding: 8px;
-    margin: 4px 0;
-    background: #f0f0ff;
-    border-radius: 6px;
-    font-size: 12px;
-  }
-
-  /* Group action buttons / 标签组操作按钮 */
-  .ws-action-group {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
-    flex-shrink: 0;
-  }
-  .ws-action-btn {
-    font-size: 12px;
-    padding: 3px 6px;
-    border: 1px solid #dfe6e9;
-    border-radius: 5px;
-    background: #fff;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .ws-action-btn:hover { background: #f0f0ff; border-color: #667eea; }
-  .ws-action-danger { border-color: #fab1a0; }
-  .ws-action-danger:hover { background: #fab1a0; }
-
-  /* Confirmation modal / 确认弹窗 */
-  .confirm-modal-overlay {
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0,0,0,0.4);
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .confirm-modal {
-    background: #fff;
-    border-radius: 12px;
-    padding: 20px 24px;
-    max-width: 280px;
-    width: 90%;
-    text-align: center;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
-  }
-  .confirm-modal-icon { font-size: 32px; margin-bottom: 8px; }
-  .confirm-modal-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; color: #2d3436; }
-  .confirm-modal-desc { font-size: 12px; color: #636e72; line-height: 1.6; margin-bottom: 16px; }
-  .confirm-modal-actions { display: flex; gap: 8px; justify-content: center; }
-
-  .ws-export-btn {
-    font-size: 11px;
-    padding: 3px 8px;
-    border: 1px solid #667eea;
-    border-radius: 5px;
-    background: #fff;
-    color: #667eea;
-    cursor: pointer;
-    font-weight: 600;
-    flex-shrink: 0;
-  }
-  .ws-export-btn:hover { background: #667eea; color: #fff; }
-
-  /* Batch export bar / 批量操作工具栏 */
-  .ws-batch-bar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 10px;
-    margin-bottom: 8px;
-    background: #f0f0ff;
-    border-radius: 8px;
-    border: 1px solid #d0d0e8;
-    flex-wrap: wrap;
-  }
-  .ws-select-all-label {
-    font-size: 12px;
-    color: #2d3436;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    user-select: none;
-  }
-  .ws-select-all-label input { cursor: pointer; }
-  .ws-checkbox {
-    cursor: pointer;
-    width: 15px;
-    height: 15px;
-    flex-shrink: 0;
-  }
-  .ws-batch-bar .btn { font-size: 11px; padding: 4px 8px; }
-  .ws-batch-bar .ws-action-danger { border-color: #fab1a0; }
-
-  /* Window section / 窗口分区 */
-  .ws-window-section {
-    margin-bottom: 10px;
-    border: 1px solid #e8e8f0;
-    border-radius: 8px;
-    overflow: hidden;
-  }
-  .ws-window-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 10px;
-    background: linear-gradient(135deg, #f0f4ff 0%, #ede0ff 100%);
-    cursor: pointer;
-    user-select: none;
-    font-size: 13px;
-    font-weight: 600;
-    color: #2d3436;
-    transition: background 0.15s;
-  }
-  .ws-window-header:hover { background: linear-gradient(135deg, #e8edff 0%, #e4d5ff 100%); }
-  .ws-window-icon { font-size: 14px; flex-shrink: 0; }
-  .ws-window-label { color: #5a4fcf; }
-  .ws-window-id {
-    font-size: 10px;
-    color: #b2bec3;
-    font-weight: 400;
-    font-family: monospace;
-  }
-  .ws-window-count {
-    font-size: 11px;
-    color: #636e72;
-    font-weight: 400;
-    background: rgba(102, 126, 234, 0.1);
-    padding: 1px 8px;
-    border-radius: 20px;
-  }
-  .ws-window-edit {
-    margin-left: auto;
-    font-size: 12px;
-    cursor: pointer;
-    color: #667eea;
-    padding: 2px 6px;
-    border-radius: 4px;
-    transition: background 0.15s;
-    flex-shrink: 0;
-  }
-  .ws-window-edit:hover { background: rgba(102, 126, 234, 0.15); }
-  .ws-window-chevron {
-    font-size: 11px;
-    color: #b2bec3;
-    transition: transform 0.2s;
-    flex-shrink: 0;
-  }
-  .ws-window-section.collapsed .ws-window-content { display: none; }
-  .ws-window-section.collapsed .ws-window-chevron { transform: rotate(-90deg); }
-  .ws-window-content { padding: 6px 8px; }
-
-  /* Window badge on ungrouped tabs / 未分组标签的窗口徽章 */
-  .window-badge {
-    font-size: 10px;
-    color: #5a4fcf;
-    background: #ede0ff;
-    padding: 1px 6px;
-    border-radius: 10px;
-    flex-shrink: 0;
-    white-space: nowrap;
-    max-width: 60px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .dup-section { background: #fff7f0; border-color: #ffe5d0; }
-  .dup-group {
-    margin-bottom: 8px;
-    padding: 6px 8px;
-    background: #fff;
-    border-radius: 6px;
-    border: 1px solid #ffe5d0;
-  }
-  .dup-group:last-child { margin-bottom: 0; }
-  .dup-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    padding-bottom: 4px;
-    border-bottom: 1px dashed #eee;
-    margin-bottom: 4px;
-  }
-  .dup-url { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #636e72; }
-  .dup-count { background: #e17055; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 10px; flex-shrink: 0; }
-  .dup-tabs { padding: 2px 0; }
-  .dup-tab-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 0;
-    font-size: 11px;
-  }
-  .dup-tab-item {
-    flex: 1;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    cursor: pointer;
-    color: #2d3436;
-    transition: color 0.15s;
-  }
-  .dup-tab-item:hover { color: #667eea; }
-  .ws-tab-delete-disabled {
-    color: #ccc !important;
-    cursor: not-allowed !important;
-    opacity: 0.5;
-  }
-
-  /* Tab list */
-  .tab-list { max-height: 200px; overflow-y: auto; }
-  .tab-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: 6px;
-    margin-bottom: 3px;
-    transition: background 0.15s;
-    cursor: pointer;
-  }
-  .tab-item:hover { background: #f0f0ff; }
-  .tab-favicon { width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0; }
-  .tab-label {
-    flex: 1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 12px;
-    min-width: 0;
-  }
-  .tab-id {
-    background: #dfe6e9;
-    color: #2d3436;
-    font-size: 10px;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 4px;
-    flex-shrink: 0;
-  }
-
-  /* Buttons */
-  .btn {
-    border: none;
-    border-radius: 8px;
-    padding: 10px 16px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    justify-content: center;
-  }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn-primary { background: #667eea; color: #fff; }
-  .btn-primary:hover:not(:disabled) { background: #5a4fcf; }
-  .btn-success { background: #00b894; color: #fff; }
-  .btn-success:hover:not(:disabled) { background: #00a383; }
-  .btn-danger { background: #e17055; color: #fff; }
-  .btn-danger:hover:not(:disabled) { background: #d35a3f; }
-  .btn-outline { background: #fff; color: #667eea; border: 1px solid #667eea; }
-  .btn-outline:hover:not(:disabled) { background: #f0f0ff; }
-  .btn-warn { background: #f39c12; color: #fff; }
-  .btn-warn:hover:not(:disabled) { background: #e08e0b; }
-  .btn-sm { padding: 5px 10px; font-size: 12px; }
-  .btn-block { width: 100%; }
-
-  /* Actions */
-  .action-item {
-    background: #fff;
-    border: 1px solid #eee;
-    border-radius: 8px;
-    padding: 10px 12px;
-    margin-bottom: 8px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .action-item.done { opacity: 0.5; }
-  .action-item.done .action-title { text-decoration: line-through; }
-  .action-type {
-    width: 28px; height: 28px;
-    border-radius: 6px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 14px; flex-shrink: 0;
-  }
-  .action-type.move { background: #dfe6e9; }
-  .action-type.close { background: #fab1a0; }
-  .action-type.newgroup { background: #a8e6cf; }
-  .action-info { flex: 1; min-width: 0; }
-  .action-title {
-    font-size: 12px; font-weight: 600;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .action-detail { font-size: 11px; color: #636e72; margin-top: 2px; }
-  .action-reason { font-size: 11px; color: #a29bfe; margin-top: 2px; font-style: italic; }
-
-  /* Clickable tab links in suggestions */
-  .action-tab-link {
-    color: #0984e3;
-    cursor: pointer;
-    text-decoration: none;
-    border-bottom: 1px dashed transparent;
-    transition: border-color 0.2s;
-  }
-  .action-tab-link:hover { border-bottom-color: #0984e3; }
-
-  /* Collapsible tab list for newgroup */
-  .action-tabs-collapse { margin-top: 4px; }
-  .action-tabs-toggle {
-    font-size: 11px;
-    color: #636e72;
-    cursor: pointer;
-    padding: 4px 0;
-    user-select: none;
-  }
-  .action-tabs-toggle:hover { color: #0984e3; }
-  .chevron-mini {
-    display: inline-block;
-    font-size: 10px;
-    margin-right: 2px;
-  }
-  .action-tabs-list {
-    margin-top: 4px;
-    padding-left: 8px;
-    border-left: 2px solid #dfe6e9;
-  }
-  .action-sub-tab {
-    font-size: 11px;
-    color: #0984e3;
-    padding: 3px 4px;
-    cursor: pointer;
-    border-radius: 4px;
-    transition: background 0.2s;
-  }
-  .action-sub-tab:hover { background: #ebf5ff; text-decoration: underline; }
-
-  /* AI grouping rules / AI 分组规则面板 */
-  .rule-panel {
-    background: #f0f4ff;
-    border: 1px solid #d0dbe8;
-    border-radius: 8px;
-    padding: 10px 12px;
-    margin-bottom: 10px;
-  }
-  .rule-options { display: flex; flex-direction: column; gap: 6px; }
-  .rule-option {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    cursor: pointer;
-    user-select: none;
-  }
-  .rule-option input { cursor: pointer; }
-  .rule-description {
-    font-size: 11px;
-    color: #636e72;
-    margin-top: 6px;
-    padding: 4px 8px;
-    background: #fff;
-    border-radius: 4px;
-  }
-  .rule-custom-row { margin-top: 6px; }
-  .rule-custom-row textarea {
-    width: 100%;
-    font-size: 11px;
-    font-family: monospace;
-    resize: vertical;
-    padding: 6px;
-    border: 1px solid #d0dbe8;
-    border-radius: 6px;
-    background: #fff;
-  }
-
-  /* Unified stats bar / 统一统计栏 */
-  .unified-stats {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 10px;
-    color: #fff;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .unified-stats-total {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-  }
-  .unified-stats-num {
-    font-size: 24px;
-    font-weight: 800;
-    line-height: 1;
-  }
-  .unified-stats-label {
-    font-size: 12px;
-    opacity: 0.9;
-  }
-  .unified-stats-breakdown {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-left: auto;
-  }
-  .stats-chip {
-    font-size: 11px;
-    padding: 3px 10px;
-    border-radius: 20px;
-    font-weight: 600;
-  }
-  .stats-chip.stats-tab {
-    background: rgba(255,255,255,0.2);
-    color: #fff;
-  }
-  .stats-chip.stats-merge {
-    background: rgba(255,255,255,0.2);
-    color: #fff;
-  }
-
-  /* Merge suggestions / 合并建议 */
-  .merge-item {
-    background: #f9f9ff;
-    border: 1px solid #e8e8f0;
-    border-radius: 8px;
-    padding: 10px 12px;
-    margin-bottom: 8px;
-  }
-  .merge-groups { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
-  .merge-group { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; }
-  .merge-source { background: #ffe5d0; color: #b3421a; }
-  .merge-target { background: #c8f7dc; color: #00694d; }
-  .merge-arrow { color: #636e72; font-size: 14px; }
-  .merge-reason { font-size: 11px; color: #636e72; margin-bottom: 6px; font-style: italic; }
-
-  /* Status */
-  .status {
-    padding: 10px 14px;
-    border-radius: 8px;
-    font-size: 12px;
-    margin-bottom: 10px;
-  }
-  .status.info { background: #dfe6e9; color: #2d3436; }
-  .status.success { background: #c8f7dc; color: #00694d; }
-  .status.warn { background: #ffe5d0; color: #b3421a; }
-  .status.error { background: #fab1a0; color: #8a2117; }
-
-  .empty {
-    text-align: center;
-    padding: 20px;
-    color: #b2bec3;
-    font-size: 12px;
-  }
-
-  /* Loader */
-  .loader {
-    display: inline-block;
-    width: 14px; height: 14px;
-    border: 2px solid #ddd;
-    border-top-color: #667eea;
-    border-radius: 50%;
-    animation: spin 0.6s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* Settings */
-  .settings-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 0;
-    cursor: pointer;
-    font-size: 13px;
-    color: #667eea;
-    font-weight: 600;
-  }
-  .settings-panel {
-    background: #f9f9ff;
-    border-radius: 8px;
-    padding: 12px;
-    margin-top: 8px;
-    border: 1px solid #e8e8f0;
-  }
-  .settings-row { margin-bottom: 10px; }
-  .settings-row:last-child { margin-bottom: 0; }
-  .settings-row label {
-    display: block;
-    font-size: 11px;
-    color: #636e72;
-    margin-bottom: 4px;
-  }
-  .settings-row input, .settings-row select {
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid #dfe6e9;
-    border-radius: 6px;
-    font-size: 12px;
-  }
-  .settings-row input:focus, .settings-row select:focus {
-    outline: none;
-    border-color: #667eea;
-  }
-  .settings-row .help-link {
-    font-size: 10px;
-    color: #667eea;
-    text-decoration: none;
-    margin-left: 6px;
-  }
-  .settings-row .help-link:hover { text-decoration: underline; }
-
-  /* Input group with suffix / 带后缀的输入框 */
-  .input-group {
-    display: flex;
-    border: 1px solid #dfe6e9;
-    border-radius: 6px;
-    overflow: hidden;
-  }
-  .input-group-input {
-    flex: 1;
-    min-width: 0;
-    border: none !important;
-    border-radius: 0 !important;
-    padding: 8px 10px;
-    font-size: 12px;
-  }
-  .input-group-input:focus {
-    outline: none;
-    box-shadow: inset 0 0 0 2px #667eea;
-  }
-  .input-group-suffix {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 8px;
-    font-size: 11px;
-    font-family: monospace;
-    color: #636e72;
-    background: #f0f0ff;
-    border-left: 1px solid #dfe6e9;
-    white-space: nowrap;
-    flex-shrink: 0;
-    user-select: none;
-  }
-  .input-hint {
-    font-size: 10px;
-    color: #b2bec3;
-    margin-top: 4px;
-    line-height: 1.4;
-  }
-
-  .api-status {
-    font-size: 11px;
-    padding: 4px 8px;
-    border-radius: 4px;
-    display: inline-block;
-    margin-top: 6px;
-  }
-  .api-status.ok { background: #c8f7dc; color: #00694d; }
-  .api-status.missing { background: #ffe5d0; color: #b3421a; }
-
-  .config-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-  }
-  .config-actions .btn { flex: 1; }
-
-  /* Step indicator */
-  .steps {
-    display: flex;
-    gap: 4px;
-    margin-bottom: 10px;
-  }
-  .step-pill {
-    flex: 1;
-    text-align: center;
-    padding: 6px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    background: #dfe6e9;
-    color: #636e72;
-    cursor: pointer;
-    transition: all 0.15s;
-    user-select: none;
-  }
-  .step-pill:hover { background: #b2bec3; color: #2d3436; }
-  .step-pill.active { background: #667eea; color: #fff; }
-  .step-pill.active:hover { background: #5a4fcf; }
-  .step-pill.done { background: #00b894; color: #fff; }
-  .step-pill.done:hover { background: #00a383; }
-
-  .hidden { display: none !important; }
-
-  /* Import dialog */
-  .import-dialog {
-    background: #fff;
-    border: 2px solid #f39c12;
-    border-radius: 10px;
-    padding: 14px;
-    margin-bottom: 10px;
-  }
-  .import-dialog h3 {
-    font-size: 14px;
-    font-weight: 700;
-    margin-bottom: 10px;
-    color: #f39c12;
-  }
-  .import-dialog .import-preview {
-    background: #f9f9ff;
-    border-radius: 6px;
-    padding: 8px 10px;
-    margin: 8px 0;
-    font-size: 12px;
-    color: #636e72;
-    max-height: 120px;
-    overflow-y: auto;
-  }
-  .import-dialog .import-preview .url-line {
-    padding: 2px 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .import-dialog .import-input {
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid #dfe6e9;
-    border-radius: 6px;
-    font-size: 12px;
-    margin-bottom: 8px;
-  }
-  .import-dialog .import-actions {
-    display: flex;
-    gap: 8px;
-  }
-  .import-dialog .import-actions .btn { flex: 1; }
-
-  .divider {
-    display: flex;
-    align-items: center;
-    margin: 10px 0;
-    color: #b2bec3;
-    font-size: 11px;
-  }
-  .divider::before, .divider::after {
-    content: '';
-    flex: 1;
-    border-bottom: 1px solid #eee;
-  }
-  .divider span { padding: 0 10px; }
-
-  .footer {
-    text-align: center;
-    padding: 10px;
-    color: #b2bec3;
-    font-size: 11px;
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TabStitch · 标签管理</title>
+  <link rel="stylesheet" href="sidepanel.css">
+  <script type="module" src="sidepanel.js"></script>
 </head>
 <body>
-
-<div class="header">
-  <p>AI 分析标签组 + 未分组标签 | 支持跨工作区迁移</p>
-</div>
-
-<div class="container">
-
-  <!-- Step indicator (clickable) -->
-  <div class="steps">
-    <div class="step-pill active" id="step1">1. 扫描标签</div>
-    <div class="step-pill" id="step2">2. AI 分析</div>
-    <div class="step-pill" id="step3">3. 执行建议</div>
-  </div>
-
-  <!-- Step 1: Scan -->
-  <div id="panel-scan">
-    <div class="section">
-      <div class="section-title collapsed" data-target="ws-content">
-        <span class="icon">📂</span> 已有标签组
-        <span class="count" id="ws-count">0</span>
-        <span class="chevron">▼</span>
-      </div>
-      <div class="section-content collapsed" id="ws-content">
-        <div id="ws-list">
-          <div class="empty">点击下方按钮扫描标签</div>
-        </div>
-      </div>
+  <header>
+    <div class="brand row">
+      <img src="icon.png" alt="" width="30" height="30">
+      <strong>TabStitch</strong>
+      <button class="icon-btn push" id="btn-scan" title="重新扫描" aria-label="重新扫描" data-icon="refresh"></button>
+      <button class="icon-btn" id="settings-toggle" title="AI 设置" aria-label="AI 设置" data-icon="settings"></button>
     </div>
+    <nav aria-label="主导航">
+      <button id="step1" data-view="scan" aria-current="page" data-icon="tabs">标签总览</button>
+      <button id="step2" data-view="ai" data-icon="spark">AI 分析</button>
+      <button id="step3" data-view="actions" data-icon="checklist">建议<span id="pending" hidden></span></button>
+    </nav>
+  </header>
 
-    <div class="section">
-      <div class="section-title collapsed" data-target="tab-content">
-        <span class="icon">📑</span> 未分组标签
-        <span class="count" id="tab-count">0</span>
-        <span class="chevron">▼</span>
+  <main>
+    <div class="row between" id="stale" hidden><span>浏览器标签已变化</span><button class="link" id="reload">刷新列表</button></div>
+    <section id="panel-scan">
+      <div class="hero">
+        <h1><b id="total">–</b> 个标签页</h1>
+        <p id="stats">正在读取浏览器窗口…</p>
+        <button class="primary" data-view="ai" data-icon="spark">AI 整理<span data-icon="right"></span></button>
+        <svg class="art" viewBox="0 0 162 138" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="paper" x2=".8" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#f2efff"/></linearGradient>
+            <linearGradient id="back" x2="1" y2=".8"><stop stop-color="#b4a4ff"/><stop offset="1" stop-color="#8066ec"/></linearGradient>
+          </defs>
+          <ellipse cx="88" cy="116" rx="50" ry="6" fill="#6d54de" opacity=".1"/>
+          <g transform="rotate(13 94 61)">
+            <rect x="54" y="25" width="83" height="68" rx="10" fill="url(#back)" stroke="#9078f1"/>
+            <path d="M55 40H136" stroke="#dcd5ff" stroke-width="2"/>
+          </g>
+          <g transform="rotate(-9 77 76)">
+            <rect x="30" y="44" width="90" height="68" rx="10" fill="#5030c9" opacity=".16"/>
+            <rect x="30" y="41" width="90" height="68" rx="10" fill="url(#paper)" stroke="#ac9af8" stroke-width="1.5"/>
+            <path d="M30 58H120" stroke="#d4c8ff"/>
+            <circle cx="40" cy="50" r="2.4" fill="#9977f8"/><circle cx="47" cy="50" r="2.4" fill="#c4b3ff"/>
+            <rect x="41" y="68" width="17" height="18" rx="4" fill="#c3b6ff"/>
+            <path d="M66 72H99M66 81H87M43 95H80" stroke="#dbd3ff" stroke-width="5" stroke-linecap="round"/>
+          </g>
+          <path d="M6 72C-4 93 39 129 95 90S167 68 151 87" stroke="#966fee" stroke-width="1.6" stroke-dasharray="4 4" stroke-linecap="round"/>
+          <path d="M114 66Q117 85 136 88Q117 91 114 110Q111 91 92 88Q111 85 114 66" fill="#7151e8" stroke="#fff" stroke-width="2.5"/>
+          <path d="M42 12Q43 22 53 23Q43 24 42 34Q41 24 31 23Q41 22 42 12M141 93Q142 100 149 101Q142 102 141 109Q140 102 133 101Q140 100 141 93" fill="#f6aa32"/>
+        </svg>
       </div>
-      <div class="section-content collapsed" id="tab-content">
-        <div id="tab-list-container">
-          <div class="empty">点击下方按钮扫描标签</div>
-        </div>
+      <div class="row tools">
+        <label class="search row" data-icon="search">
+          <input type="search" id="search" aria-label="搜索标签、网址或组名" placeholder="搜索标签、网址或组名">
+        </label>
+        <button id="btn-import" class="secondary" title="从剪贴板导入标签组" data-icon="import">导入</button>
       </div>
-    </div>
-
-    <div class="section dup-section hidden" id="dup-section">
-      <div class="section-title" data-target="dup-content">
-        <span class="icon">🔁</span> 重复标签
-        <span class="count" id="dup-count">0</span>
-        <span class="chevron">▼</span>
+      <div class="switch" id="filters" role="group" aria-label="标签分类">
+        <button data-list="loose" aria-pressed="true">未分组 <span id="tab-count">0</span></button>
+        <button data-list="groups" aria-pressed="false">标签组 <span id="ws-count">0</span></button>
+        <button data-list="duplicates" aria-pressed="false">重复 <span id="dup-count">0</span></button>
       </div>
-      <div class="section-content" id="dup-content">
-        <div id="dup-list"></div>
-        <button class="btn btn-danger btn-block btn-sm" id="btn-remove-dup" style="margin-top:10px;">
-          🗑️ 一键删除重复标签（保留一个）
-        </button>
-      </div>
-    </div>
+      <div id="list"></div>
+      <p id="internal" class="hint"></p>
+    </section>
 
-    <div id="debug-info"></div>
-
-    <button class="btn btn-primary btn-block" id="btn-scan">
-      🔍 扫描当前标签
-    </button>
-
-    <div class="divider"><span>跨工作区迁移</span></div>
-
-    <button class="btn btn-warn btn-block" id="btn-import">
-      📥 导入标签组（从剪贴板）
-    </button>
-
-    <div id="import-dialog-container"></div>
-  </div>
-
-  <!-- Step 2: AI Analysis -->
-  <div id="panel-ai" class="hidden">
-    <div class="section">
-      <div class="section-title">
-        <span class="icon">🤖</span> AI 分析
-      </div>
-
-      <button class="btn btn-success btn-block" id="btn-auto-analyze" style="margin-bottom:10px;">
-        ⚡ 分析并合并标签页
-      </button>
-
-      <!-- AI Grouping Rules / AI 分组规则 -->
-      <div class="rule-panel">
-        <div style="font-size:12px;font-weight:600;margin-bottom:6px;">📋 分组规则</div>
-        <div class="rule-options">
-          <label class="rule-option">
-            <input type="radio" name="ai-rule" value="domain"> 🌐 按域名分组
-          </label>
-          <label class="rule-option">
-            <input type="radio" name="ai-rule" value="function"> 🧩 按功能分组
-          </label>
-          <label class="rule-option">
-            <input type="radio" name="ai-rule" value="ai" checked> 🤖 AI 自主决定
-          </label>
-          <label class="rule-option">
-            <input type="radio" name="ai-rule" value="custom"> ✏️ 自定义规则
-          </label>
-        </div>
-        <div class="rule-description" id="rule-description"></div>
-        <div class="rule-custom-row hidden" id="rule-custom-row">
-          <textarea id="rule-custom-text" rows="3" placeholder="输入自定义分组规则，如：按项目名称分组，同一项目的文档、代码、讨论归入一组"></textarea>
-        </div>
-        <button class="btn btn-outline btn-sm" id="btn-save-rule" style="margin-top:6px;width:100%;">💾 保存规则</button>
-      </div>
-
-      <!-- Merge Analysis / 合并分析 -->
-      <button class="btn btn-warn btn-block" id="btn-merge-analysis" style="margin-bottom:10px;">
-        🔍 分析可合并标签组
-      </button>
-
-      <div class="settings-toggle" id="template-toggle">
-        <span>📝 提示词模板（可查看 / 修改）</span>
-        <span id="template-arrow">▼</span>
-      </div>
-      <div class="settings-panel hidden" id="template-panel">
-        <div class="settings-row">
-          <label>合并标签页提示词模板<span style="font-size:10px;color:#b2bec3;font-weight:normal;">（{{EXISTING_GROUPS}} 和 {{UNGROUPED_TABS}} 会被实际标签数据替换）</span></label>
-          <textarea id="prompt-template-editor" rows="10" style="width:100%;font-size:11px;font-family:monospace;resize:vertical;background:#f0f4ff;border:1px solid #d0dbe8;border-radius:6px;padding:8px;line-height:1.5;"></textarea>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:6px;">
-          <button class="btn btn-success btn-sm" id="btn-save-template" style="flex:1;">💾 保存模板</button>
-          <button class="btn btn-outline btn-sm" id="btn-reset-template" style="flex:1;">↩️ 恢复默认</button>
-        </div>
-        <div style="height:1px;background:#e8e8f0;margin:10px 0;"></div>
-        <div class="settings-row">
-          <label>合并标签组提示词模板<span style="font-size:10px;color:#b2bec3;font-weight:normal;">（{{EXISTING_GROUPS}} 会被实际标签组数据替换）</span></label>
-          <textarea id="merge-prompt-template-editor" rows="10" style="width:100%;font-size:11px;font-family:monospace;resize:vertical;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px;line-height:1.5;"></textarea>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:6px;">
-          <button class="btn btn-success btn-sm" id="btn-save-merge-template" style="flex:1;">💾 保存合并模板</button>
-          <button class="btn btn-outline btn-sm" id="btn-reset-merge-template" style="flex:1;">↩️ 恢复默认</button>
-        </div>
-      </div>
-
-      <div class="settings-toggle" id="debug-toggle" style="display:none;">
-        <span>🔍 调试信息（提示词 / 原始回复）</span>
-        <span id="debug-arrow">▼</span>
-      </div>
-      <div class="settings-panel hidden" id="debug-panel">
-        <div class="settings-row">
-          <label>发送给 AI 的提示词</label>
-          <textarea id="debug-prompt" rows="6" readonly style="width:100%;font-size:11px;font-family:monospace;resize:vertical;background:#f9f9ff;border:1px solid #e8e8f0;border-radius:6px;padding:8px;"></textarea>
-        </div>
-        <div class="settings-row">
-          <label>AI 原始回复</label>
-          <textarea id="debug-response" rows="8" readonly style="width:100%;font-size:11px;font-family:monospace;resize:vertical;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px;"></textarea>
-        </div>
-      </div>
-
-      <div class="settings-toggle" id="settings-toggle">
-        <span>⚙️ AI 设置</span>
-        <span id="settings-arrow">▼</span>
-      </div>
-      <div class="settings-panel hidden" id="settings-panel">
-        <div class="settings-row">
-          <label>当前配置</label>
-          <select id="config-selector">
-            <option value="new">+ 新建配置</option>
-          </select>
-        </div>
-
-        <div class="settings-row">
-          <label>别名（用于切换和显示）</label>
-          <input type="text" id="ai-alias" placeholder="如：我的 DeepSeek">
-        </div>
-        <div class="settings-row">
-          <label>AI 服务</label>
-          <select id="ai-provider">
-            <option value="deepseek">DeepSeek（深度求索）</option>
-            <option value="moonshot">Kimi（月之暗面）</option>
-            <option value="qwen">通义千问（Qwen）</option>
-            <option value="openai">OpenAI (GPT)</option>
-            <option value="custom">自定义（OpenAI 兼容）</option>
-          </select>
-        </div>
-        <div class="settings-row">
-          <label>
-            API Key
-            <a class="help-link" id="get-key-link" href="#" target="_blank">获取 Key →</a>
-          </label>
-          <input type="password" id="ai-api-key" placeholder="sk-...">
-        </div>
-        <div class="settings-row">
-          <label>模型（预设列表）</label>
-          <select id="ai-model"></select>
-        </div>
-        <div class="settings-row">
-          <label>或手动输入模型名（覆盖上方选择）</label>
-          <input type="text" id="ai-custom-model" placeholder="如 gpt-5.4、deepseek-v3 等">
-        </div>
-        <div class="settings-row">
-          <label>API 地址（中转站填这里）</label>
-          <div class="input-group">
-            <input type="text" id="ai-custom-url" class="input-group-input" placeholder="https://api.example.com">
-            <span class="input-group-suffix" id="api-url-suffix">/v1/chat/completions</span>
+    <section id="panel-ai" hidden>
+      <h1>整理标签</h1>
+      <p>先生成建议，确认后才会改动标签。</p>
+      <fieldset id="options">
+        <div class="box stack">
+          <div class="row"><label for="scope">分析范围</label><select id="scope" class="push"><option value="">全部窗口</option></select></div>
+          <div class="switch" role="group" aria-label="整理任务">
+            <button data-task="tabs" aria-pressed="true">整理未分组</button>
+            <button data-task="merge" aria-pressed="false">合并相似组</button>
           </div>
-          <div class="input-hint" id="api-url-hint">只需填写域名或基础地址，路径会自动补全</div>
+          <p id="scope-info"></p>
         </div>
-
-        <div class="config-actions">
-          <button class="btn btn-primary btn-sm" id="btn-save-settings">💾 保存</button>
-          <button class="btn btn-danger btn-sm" id="btn-delete-config">🗑️ 删除</button>
+        <div id="rules">
+          <h2>分组方式</h2>
+          <div class="grid">
+            <label><input type="radio" name="ai-rule" value="ai" checked><span data-icon="spark">智能推荐</span><small>结合主题和项目</small></label>
+            <label><input type="radio" name="ai-rule" value="domain"><span data-icon="globe">按网站</span><small>本地处理 · 免密钥</small></label>
+            <label><input type="radio" name="ai-rule" value="function"><span data-icon="grid">按用途</span><small>开发、购物、阅读等</small></label>
+            <label><input type="radio" name="ai-rule" value="custom"><span data-icon="edit">自定义</span><small>写下你的分组规则</small></label>
+          </div>
+          <textarea id="rule-custom-text" rows="3" hidden aria-label="自定义规则" placeholder="例如，按项目把文档、代码和讨论放在一起"></textarea>
+          <label class="row" id="close-option"><input type="checkbox" id="allow-close">允许 AI 建议关闭冗余标签</label>
         </div>
+        <button id="config-summary" class="box row" data-icon="settings"><span></span><i data-icon="right" class="push"></i></button>
+        <p id="privacy"></p>
+        <details id="preview"><summary>预览发送内容</summary><textarea id="preview-text" rows="7" readonly aria-label="即将发送的提示词"></textarea></details>
+      </fieldset>
+      <button id="btn-auto-analyze" class="primary wide" disabled></button>
+      <button id="cancel-analysis" class="secondary wide" hidden>停止分析</button>
+      <div role="status" id="analysis-state"></div>
+      <details id="debug" hidden>
+        <summary>调试信息</summary>
+        <label>上次提示词<textarea id="debug-prompt" rows="6" readonly></textarea></label>
+        <label>接口回复<textarea id="debug-response" rows="6" readonly></textarea></label>
+      </details>
+    </section>
 
-        <div id="api-status" class="api-status missing" style="margin-top:8px;">未配置</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Step 3: Actions -->
-  <div id="panel-actions" class="hidden">
-    <!-- Unified stats bar / 统一统计栏 -->
-    <div id="unified-stats" class="unified-stats hidden">
-      <div class="unified-stats-total">
-        <span class="unified-stats-num" id="unified-total">0</span>
-        <span class="unified-stats-label">条建议</span>
-      </div>
-      <div class="unified-stats-breakdown" id="unified-breakdown"></div>
-    </div>
-
-    <!-- Tab suggestions / 标签页建议 -->
-    <div class="section" id="section-tab-actions">
-      <div class="section-title">
-        <span class="icon">📋</span> 标签页建议
-        <span class="count" id="action-count">0</span>
-      </div>
+    <section id="panel-actions" hidden>
+      <div class="row"><h1>整理建议</h1><button class="push link" data-view="ai" data-icon="refresh">重新分析</button></div>
+      <p id="result-summary"></p>
       <div id="action-list"></div>
-    </div>
-
-    <!-- Group merge suggestions / 标签组合并建议 -->
-    <div class="section hidden" id="section-merge-suggestions">
-      <div class="section-title">
-        <span class="icon">🔗</span> 标签组合并建议
-        <span class="count" id="merge-count">0</span>
+      <div id="action-buttons" class="row" hidden>
+        <label class="row"><input type="checkbox" id="select-all">全选</label>
+        <button id="btn-execute-all" class="primary push"></button>
       </div>
-      <div id="merge-suggestions"></div>
-    </div>
+    </section>
+  </main>
 
-    <div id="action-buttons" class="hidden">
-      <button class="btn btn-success btn-block" id="btn-execute-all" style="margin-bottom:8px;">
-        ⚡ 全部执行
-      </button>
-      <button class="btn btn-outline btn-block" id="btn-rescan">
-        🔄 重新扫描
-      </button>
-    </div>
-  </div>
-
-  <div id="status-area"></div>
-
-</div>
-
-<div class="footer">
-  TabStitch v3.2.1 | AI Tab Manager
-</div>
-
-<script src="sidepanel.js"></script>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="row"><h1 id="settings-title">AI 设置</h1><button class="icon-btn push" aria-label="关闭设置" data-dismiss data-icon="x"></button></div>
+    <form id="config-form" class="stack">
+      <label>当前配置<select id="config-selector"></select></label>
+      <label>AI 服务<select id="ai-provider"></select></label>
+      <label>API Key <a id="get-key-link" target="_blank" rel="noreferrer">获取密钥 ↗</a>
+        <input type="password" id="ai-api-key" placeholder="粘贴密钥，仅保存在本机" autocomplete="off" required>
+      </label>
+      <label id="model-label">模型<select id="ai-model"></select></label>
+      <label>手动指定模型<input id="ai-custom-model" placeholder="留空使用上方模型"></label>
+      <label>API 地址<input type="url" id="ai-custom-url" placeholder="留空使用服务商默认地址">
+        <small id="api-url-hint"></small>
+      </label>
+      <label>配置别名<input id="ai-alias" placeholder="可选，默认使用服务和模型名"></label>
+      <div class="row">
+        <button id="btn-save-settings" class="primary grow">保存并使用</button>
+        <button id="btn-delete-config" type="button" class="danger">删除配置</button>
+      </div>
+    </form>
+    <details><summary>高级设置 · 提示词模板</summary>
+      <p>使用 {{EXISTING_GROUPS}} 插入标签组，{{UNGROUPED_TABS}} 插入未分组标签。按网站分组不使用模板。</p>
+      <div id="templates"></div>
+    </details>
+  </dialog>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="status-area" role="status" popover="manual"></div>
 </body>
 </html>
