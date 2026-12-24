@@ -2,6 +2,26 @@
 
 [使用指南](README-ZH.md) · [English guide](README-EN.md) · [GitHub Releases](https://github.com/DragonTeng/TabStitch/releases)
 
+## [3.4.0](https://github.com/DragonTeng/TabStitch/releases/tag/v3.4.0) · 2026-12-24
+
+### 中文
+
+- **增量分析默认开启。** 同一侧栏内，整理未分组和合并相似组分别记录上次成功分析的范围。新增或变化的页面才会重新分析，已有组可作为摘要提供给模型。没有变化时跳过请求，取消勾选即可全量重跑。
+- **保留已编辑的建议。** 刷新时移除过期建议，增量分析保留仍有效的待执行项目、勾选状态和已修改的组名。失败或取消请求不会推进分析基准。
+- **撤销上次整理。** 执行本地或在线建议后，点击顶部「撤销」预览最近一批操作。可将标签移回未分组、重建合并前的源组，或在原窗口重新打开已关闭的网址。撤销前会核对页面和分组状态，跳过冲突项，支持重试。
+- **范围和限制。** 撤销仅覆盖最近一次成功执行的建议，不含总览里的手动操作。重新打开网址无法保证恢复表单或浏览历史。侧栏关闭后分析基准清除，撤销记录随浏览器重启或扩展重载、更新而清除。
+
+从 3.3.0 升级无需新增浏览器权限。请将完整安装包解压到原目录，确保包含新增的 `incremental.js` 和 `undo.js`，然后在扩展管理页重新加载。
+
+### English
+
+- **Incremental analysis is on by default.** Each online task tracks its last successful run in the open panel. Only new or changed pages need fresh analysis. Existing groups can be supplied as summaries. No changes means no request. Uncheck the option for a full pass.
+- **Keep edits between runs.** Refresh removes stale suggestions. Incremental runs retain compatible pending actions, selections and edited names. Failed or cancelled requests leave the baseline unchanged.
+- **Undo the last batch.** Preview and reverse the most recent successful local or online batch. Return pages to the ungrouped list, recreate merged source groups or reopen closed URLs in the original window. Conflicting actions are skipped and can be retried.
+- **Scope and limits.** Undo excludes manual overview actions. Reopening a URL cannot guarantee recovery of forms or browsing history. Closing the panel clears analysis baselines. Restarting the browser or reloading or updating the extension clears undo records.
+
+Upgrading from 3.3.0 requires no new browser permissions. Extract the entire ZIP into the original directory, including the new `incremental.js` and `undo.js` modules, then reload the extension.
+
 ## [3.3.0](https://github.com/DragonTeng/TabStitch/releases/tag/v3.3.0) · 2026-12-16
 
 ### 中文

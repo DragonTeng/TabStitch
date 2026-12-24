@@ -4,11 +4,11 @@
 
 ## Install and update
 
-1. Extract [TabStitch-v3.3.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.3.0/TabStitch-v3.3.0.zip) or run `git clone https://github.com/DragonTeng/TabStitch.git`.
+1. Extract [TabStitch-v3.4.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.4.0/TabStitch-v3.4.0.zip) or run `git clone https://github.com/DragonTeng/TabStitch.git`.
 2. Open `edge://extensions/` or `chrome://extensions/` and enable **Developer mode**.
 3. Click **Load unpacked**, choose the directory that directly contains `manifest.json` and pin TabStitch to the toolbar. Click the icon to open the side panel.
 
-To update, extract all files into the original installation directory or pull the latest source. Reload TabStitch on the extensions page, check for version **3.3.0** and reopen the panel. The refresh button inside the panel only rescans tabs. [Read the changelog](CHANGELOG.md)
+To update, extract all files into the original installation directory or pull the latest source. Reload TabStitch on the extensions page, check for version **3.4.0** and reopen the panel. The refresh button inside the panel only rescans tabs. [Read the changelog](CHANGELOG.md)
 
 ## First run
 
@@ -47,7 +47,9 @@ The panel scans regular browser windows when opened. Refresh when the browser ch
 5. Expand **预览发送内容** to review the prompt. Requests include rules, temporary identifiers, page titles, hostnames and group names. Each group contributes up to six sample pages. Only hostnames are extracted from URL fields. Titles, group names and custom instructions may still contain private information.
 6. Click **生成整理建议**. You can cancel pending requests. Check the debug section for failed or malformed responses. Redact private information before sharing any debug text.
 
-### Incremental analysis (development build)
+### Incremental analysis
+
+For example, analyze six ungrouped pages, then open one more and refresh. The panel [shows 1 of 7 pages](docs/images/incremental.png). Only the new loose page and summaries of relevant groups are sent with the instructions.
 
 Online tasks default to **增量分析**. Each task compares against its last successful run in the open panel. When tabs change, refresh the list and check the scope counts and prompt preview.
 
@@ -62,7 +64,9 @@ Online tasks default to **增量分析**. Each task compares against its last su
 - Incremental runs preserve compatible pending suggestions, edited names and selections. A full run replaces that task’s suggestions. The other task may retain pending actions even across scope changes. Check window names before applying a batch.
 - The extension checks tab identities, locations and group membership before execution. A failed action shows an error and stays pending.
 
-### Undo the last batch (development build)
+### Undo the last batch
+
+The [undo preview](docs/images/undo.png) lists the affected windows and actions. Click **取消** to leave everything as it is.
 
 After applying a suggestion or batch, click **撤销** in the header, review the affected windows and pages, then click **确认撤销**. Undo covers the latest successful local or online batch. Another successful execution replaces it. Manual overview actions, duplicate cleanup and imports are excluded.
 
@@ -122,6 +126,7 @@ Example merge response moving the contents of G2 into G1 and keeping G1
 |---|---|
 | Overview, search and local grouping | Tab and group permissions allow the extension to read titles, URLs, window and group details. Local grouping makes no model requests. The overview may load site icons. |
 | Save settings | API keys, profiles, templates, grouping preferences and window aliases stay in `chrome.storage.local`. TabStitch applies no additional encryption to keys. Delete a profile in AI settings to remove its saved key. |
+| Incremental analysis and undo | The current panel keeps analysis baselines in memory. Undo temporarily stores full URLs, positions and group details for the last batch in `chrome.storage.session`. |
 | Online analysis | The configured endpoint receives the prompt and authentication information. The extension extracts hostnames from URL fields and truncates titles and group names. It does not read page bodies. Titles, names and custom templates may still contain sensitive information. |
 | Import and export | Clicking import reads the clipboard. Export writes group names, colors, full URLs and export times. Avoid sharing exports containing private links or tokens. |
 
@@ -132,6 +137,8 @@ The [manifest](manifest.json) includes `https://*/*` to support custom HTTPS end
 | Symptom | What to check |
 |---|---|
 | More tabs are analyzed than appear in search | Search filters the overview only. Choose the analysis window separately and preview the prompt. |
+| Group new tabs with previously analyzed ones | Refresh the list, uncheck **增量分析** and run a full pass. |
+| The undo button is missing | Undo only covers actions applied from the suggestions view. It disappears after reloading the extension, restarting the browser or fully reversing the last batch. |
 | No local suggestions | Check the hostname, window, pin status and existing groups. A single loose page needs a matching group. |
 | Merging is disabled | One window needs at least two eligible groups. A group containing a pinned tab or a non-HTTP(S) page is excluded. |
 | Request failed | For 401 check the key, 403 check access, 404 check the endpoint and model, and 429 check usage limits or request frequency. |
@@ -163,6 +170,7 @@ TabStitch/
 ├── tests/             # Analysis tests
 ├── docs/images/       # Panel screenshots
 ├── README.md          # Quick start
+├── CHANGELOG.md       # Bilingual release notes
 ├── icon.png           # Extension icon
 ├── LICENSE            # MIT License
 ├── README-ZH.md       # Chinese documentation
@@ -170,6 +178,6 @@ TabStitch/
 └── .gitignore         # Git ignore rules
 ```
 
-The test suite covers local grouping, prompt generation, parsing, cross-window conflicts and validation before execution. After panel changes, reload the extension and use test tabs to check both themes, narrow layouts, cancellation and partial execution. Assess live model quality separately.
+The test suite covers local grouping, prompt generation, parsing, cross-window conflicts, incremental scope, retained suggestions, validation before execution and undo. After panel changes, reload the extension and use test tabs to check both themes, narrow layouts, cancellation and partial execution. Assess live model quality separately.
 
 [Report an issue](https://github.com/DragonTeng/TabStitch/issues) · [MIT license](LICENSE)
