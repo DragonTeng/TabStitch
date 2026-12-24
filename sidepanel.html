@@ -12,7 +12,8 @@
     <div class="brand row">
       <img src="icon.png" alt="" width="30" height="30">
       <strong>TabStitch</strong>
-      <button class="icon-btn push" id="btn-scan" title="重新扫描" aria-label="重新扫描" data-icon="refresh"></button>
+      <button class="link push" id="btn-undo" data-icon="undo" hidden>撤销</button>
+      <button class="icon-btn" id="btn-scan" title="重新扫描" aria-label="重新扫描" data-icon="refresh"></button>
       <button class="icon-btn" id="settings-toggle" title="AI 设置" aria-label="AI 设置" data-icon="settings"></button>
     </div>
     <nav aria-label="主导航">
@@ -77,7 +78,11 @@
             <button data-task="tabs" aria-pressed="true">整理未分组</button>
             <button data-task="merge" aria-pressed="false">合并相似组</button>
           </div>
-          <p id="scope-info"></p>
+          <div class="row between" id="delta-row">
+            <label class="row"><input id="incremental" type="checkbox" checked>增量分析</label>
+            <span id="delta-count"></span>
+          </div>
+          <p id="scope-info" aria-live="polite"></p>
         </div>
         <div id="rules">
           <h2>分组方式</h2>
@@ -95,6 +100,7 @@
         <details id="preview"><summary>预览发送内容</summary><textarea id="preview-text" rows="7" readonly aria-label="即将发送的提示词"></textarea></details>
       </fieldset>
       <button id="btn-auto-analyze" class="primary wide" disabled></button>
+      <button id="show-pending" class="secondary wide" data-view="actions" hidden>查看待执行建议</button>
       <button id="cancel-analysis" class="secondary wide" hidden>停止分析</button>
       <div role="status" id="analysis-state"></div>
       <details id="debug" hidden>

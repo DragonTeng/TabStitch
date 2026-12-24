@@ -2,14 +2,20 @@ import { $, icon, escapeHtml as esc, ask, notify } from './ui.js';
 import { initOverview, tabs, groups, windows, windowName, scanTabs, tabRow, showOrganizedGroups } from './overview.js';
 import { currentConfig, openSettings, savedTemplates, initSettings, requestSuggestions } from './settings.js';
 import { scopeFor, canMerge, groupBySite, instructions, promptFor, parseSuggestions, validate, applySuggestion } from './analysis.js';
+import { analysisKey, planAnalysis, combinePlans, reconcile } from './incremental.js';
+import { undoBatch } from './undo.js';
 
 let task = 'tabs';
 let items = [];
 let summary = '';
+let showingUndo = false;
 let emptyHint = '';
 let activeRequest = null;
 let applying = false;
 let view = 'scan';
+let baselines = {};
+let lastBatch = null;
+const undoKey = chrome.extension.inIncognitoContext ? 'tma_undo_private' : 'tma_undo';
 
 function showView(name) {
   $('status-area').hidePopover();
@@ -44,6 +50,13 @@ async function refresh(initial = false) {
     $('scope').replaceChildren(new Option('全部窗口', ''), ...windows.map(id => new Option(windowName(id), id)));
     if (windows.includes(Number(selected))) $('scope').value = selected;
     if (initial && !currentScope().tabs.length && canMerge(currentScope().groups)) task = 'merge';
+    const live = reconcile(scopeFor(tabs, groups), baselines, items);
+    if (live.length !== items.length) {
+      const removed = items.length - live.length;
+      items = live;
+      summary = (applying ? summary + '。' : '') + `已移除 ${removed} 条过期建议，可重新分析。`;
+      renderSuggestions();
+    }
     updateOptions();
     return true;
   } catch (e) {
@@ -54,7 +67,7 @@ async function refresh(initial = false) {
   }
 }
 $('btn-scan').onclick = async () => {
-  if (await refresh()) notify('已刷新标签列表');
+  if (await refresh() && view !== 'ai') notify('已刷新标签列表');
 };
 $('reload').onclick = () => $('btn-scan').click();
 
@@ -67,26 +80,46 @@ for (const event of [chrome.tabs.onCreated, chrome.tabs.onRemoved, chrome.tabs.o
   event.addListener(markStale);
 }
 chrome.tabs.onUpdated.addListener((id, changes) => {
-  if (['url', 'groupId', 'pinned'].some(key => key in changes)) markStale();
+  if (['url', 'groupId', 'pinned', 'title'].some(key => key in changes)) markStale();
 });
 
 const rule = () => document.querySelector('[name="ai-rule"]:checked').value;
 const localMode = () => task === 'tabs' && rule() === 'domain';
 const currentScope = () => scopeFor(tabs, groups, Number($('scope').value));
-const buildPrompt = scope => promptFor(scope, task, instructions[rule()] || $('rule-custom-text').value.trim(),
+const instruction = () => instructions[rule()] || $('rule-custom-text').value.trim();
+const buildPrompt = scope => promptFor(scope, task, instruction(),
   $('allow-close').checked, savedTemplates[task]);
+
+function nextAnalysis(scope) {
+  const key = analysisKey(task, $('scope').value, currentConfig(), savedTemplates[task],
+    instruction(), $('allow-close').checked);
+  return planAnalysis(scope, task, key, baselines[task], !localMode() && $('incremental').checked);
+}
 
 function updateOptions() {
   const scope = currentScope();
   const merge = task === 'merge';
   const local = localMode();
   const config = currentConfig();
-  const ready = merge ? canMerge(scope.groups) : scope.tabs.length > 0;
+  const {input, delta} = nextAnalysis(scope);
+  const available = merge ? canMerge(scope.groups) : scope.tabs.length > 0;
+  const ready = merge ? canMerge(input.groups) : input.tabs.length > 0;
+  const unchanged = delta && available && !ready;
+  const count = merge ? (delta ? input.changed.size : input.groups.length) : input.tabs.length;
+  $('delta-row').hidden = local;
+  $('delta-count').textContent = delta ? `本次 ${count} / ${merge ? scope.groups.length + ' 组' : scope.tabs.length + ' 页'}`
+    : ($('incremental').checked ? '首次或配置变化 · 全量' : '全量分析');
+  $('show-pending').hidden = !unchanged || !pending().length;
+  $('btn-undo').disabled = applying || !!activeRequest;
   for (const b of document.querySelectorAll('[data-task]')) b.setAttribute('aria-pressed', b.dataset.task === task);
   $('rules').hidden = merge;
   $('rule-custom-text').hidden = rule() !== 'custom';
   $('close-option').hidden = local;
-  $('scope-info').textContent = merge
+  $('scope-info').textContent = unchanged ? '暂无变化，不会请求模型。取消勾选可全量重跑。'
+    : delta && !merge && ready && count === 1 && !input.groups.length
+    ? '仅 1 个变化页且无可移入的组。建议取消勾选，结合其他页面全量分析。'
+    : delta && ready ? (merge ? '只比较涉及变化组的组合，其他组提供摘要。' : '仅分析新增或变化的页面，附同窗口的分组信息。')
+    : merge
     ? (ready ? `检查 ${scope.groups.length} 个标签组，只合并同一窗口内的相似组。` : '同一窗口至少需要 2 个可分析的标签组。')
     : (ready ? `${scope.tabs.length} 个待整理标签 · ${scope.groups.length} 个已有组 · 不跨窗口移动` : '没有可整理的未分组网页，固定页和内部页已排除。');
   $('config-summary').hidden = local || !config;
@@ -95,11 +128,12 @@ function updateOptions() {
     ? '仅在本机匹配相同域名，优先加入已有的同站组。'
     : '页面信息只取标题、域名和组名。固定页、内部页及含这些页面的组会跳过。发送前请检查标题和自定义内容。';
   $('preview').hidden = local || !ready;
-  $('preview-text').value = !local && ready && $('preview').open ? buildPrompt(scope) : '';
+  $('preview-text').value = !local && ready && $('preview').open ? buildPrompt(input) : '';
   const button = $('btn-auto-analyze');
   button.disabled = !ready || applying || !!activeRequest;
   button.innerHTML = activeRequest ? '<span class="loader"></span>正在分析…' :
-    (local ? icon('globe') + '生成本地建议' : !config ? '配置 AI 服务' + icon('right') : icon('spark') + '生成整理建议');
+    (local ? icon('globe') + '生成本地建议' : !config ? '配置 AI 服务' + icon('right') :
+      unchanged ? '暂无变化' : icon('spark') + (delta && ready ? `分析变化的 ${count} ${merge ? '组' : '页'}` : '生成整理建议'));
 }
 
 function changeOptions() {
@@ -118,22 +152,20 @@ document.querySelectorAll('[data-task]').forEach(b => b.onclick = () => {
 });
 $('cancel-analysis').onclick = () => activeRequest?.abort();
 
-function replaceSuggestions(results, filtered, origin) {
-  // Keep the other task's pending plan. A group receiving tabs cannot also disappear.
-  const retained = items.filter(i => !i.done && (i.type === 'merge') !== (task === 'merge'));
-  const moves = (task === 'tabs' ? results : retained).filter(i => i.type === 'move');
-  const merges = task === 'merge' ? results : retained;
-  const destinations = new Set(moves.map(i => i.dest.id));
-  const safe = merges.filter(i => !destinations.has(i.src.id));
-  const rejected = filtered + merges.length - safe.length;
-  const added = task === 'merge' ? safe.length : results.length;
-  items = [...(task === 'tabs' ? results : retained), ...safe];
+function replaceSuggestions(results, filtered, origin, plan) {
+  showingUndo = false;
+  const combined = combinePlans(task, results, items, plan.retain);
+  const {added} = combined;
+  const rejected = filtered + combined.rejected;
+  items = combined.items;
+  if (localMode()) delete baselines[task];
+  else baselines[task] = plan.baseline;
   for (const item of items) item.selected ??= item.type !== 'close';
   summary = `${origin}生成 ${added} 条建议`;
   emptyHint = localMode() ? '同一窗口内至少需要两个同域名页面，或一个可匹配的同站组。' :
     '可以更换分组方式或分析其他窗口。';
   if (rejected) summary += `，已过滤 ${rejected} 条无效或冲突建议`;
-  if (items.length > added) summary += `，保留另一任务的 ${items.length - added} 条建议`;
+  if (items.length > added) summary += `，保留 ${items.length - added} 条待执行建议`;
   renderSuggestions();
   if (view === 'ai') showView('actions');
   else notify(summary);
@@ -152,7 +184,9 @@ $('btn-auto-analyze').onclick = async () => {
     $('rule-custom-text').focus();
     return notify('请先填写自定义分组规则', true);
   }
-  const scope = currentScope();
+  const plan = nextAnalysis(currentScope());
+  const scope = plan.input;
+  if (task === 'merge' ? !canMerge(scope.groups) : !scope.tabs.length) return;
   const controller = new AbortController();
   activeRequest = controller;
   $('analysis-state').textContent = '';
@@ -165,12 +199,14 @@ $('btn-auto-analyze').onclick = async () => {
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 90000);
   try {
-    if (local) return replaceSuggestions(groupBySite(scope), 0, '按网站分组已');
+    if (local) return replaceSuggestions(groupBySite(scope), 0, '按网站分组已', plan);
     const response = await requestSuggestions(buildPrompt(scope), config, controller.signal);
     controller.signal.throwIfAborted();
     const raw = parseSuggestions(response);
     const results = validate(raw, scope, task, $('allow-close').checked);
-    replaceSuggestions(results, raw.length - results.length, task === 'merge' ? '合并分析已' : 'AI 已');
+    if (raw.length && !results.length) throw new Error('建议均无效或存在冲突，已保留之前的结果。请检查调试信息或全量重跑。');
+    replaceSuggestions(results, raw.length - results.length,
+      plan.delta ? '增量分析已' : task === 'merge' ? '合并分析已' : 'AI 已', plan);
   } catch (e) {
     const message = controller.signal.aborted ? (timedOut ? '分析超时，请缩小范围或重试。' : '已停止分析，原有建议已保留。') : e.message;
     $('analysis-state').textContent = message;
@@ -204,10 +240,12 @@ function syncSelection() {
 }
 
 function renderSuggestions() {
-  $('result-summary').textContent = summary;
+  $('result-summary').textContent = showingUndo && !items.length ? '' : summary;
   const list = $('action-list');
   if (!items.length) {
-    list.innerHTML = `<div class="box empty">${icon('checklist')}
+    list.innerHTML = showingUndo ? `<div class="box empty">${icon('undo')}
+      <h2>撤销结果</h2><p>${esc(summary)}</p>
+      <button data-view="scan" class="primary">查看标签总览</button></div>` : `<div class="box empty">${icon('checklist')}
       <h2>${summary ? '暂无可执行的建议' : '还没有整理建议'}</h2>
       <p>${emptyHint || '先选择分组方式，再在这里预览和执行。'}</p>
       <button data-view="ai" class="primary">${icon('spark')}前往分析</button></div>`;
@@ -255,33 +293,109 @@ async function execute(chosen) {
   if (!chosen.length || applying || activeRequest) return;
   const closing = chosen.filter(i => i.type === 'close');
   if (closing.length && !await ask('确认关闭 ' + closing.length + ' 个标签？',
-    '<p>执行所选建议时，以下页面将关闭。请先保存工作。</p><div class="preview-list">' +
+    '<p>以下页面将关闭。撤销只能重新打开网址，无法恢复表单内容，请先保存工作。</p><div class="preview-list">' +
     closing.map(i => '<p>' + esc(i.tabs[0].title || i.tabs[0].url) + '</p>').join('') + '</div>', '确认执行', true)) return;
+  showingUndo = false;
   applying = true;
   syncSelection();
   updateOptions();
-  let success = 0;
+  const entries = [];
   try {
-    for (const item of chosen) {
-      try {
-        await applySuggestion(item, chrome);
-        item.done = true;
-        item.error = '';
-        success++;
-      } catch (e) { item.error = e.message; }
-    }
+    await navigator.locks.request(undoKey, async () => {
+      for (const item of chosen) {
+        try {
+          const {undo, warning} = await applySuggestion(item, chrome);
+          entries.push(undo);
+          item.done = true;
+          item.error = warning || '';
+        } catch (e) { item.error = e.message; }
+      }
+      if (entries.length) await saveBatch(entries);
+    });
+    const success = entries.length;
     summary = `已完成 ${success} 条，失败 ${chosen.length - success} 条，剩余 ${pending().length} 条`;
-    await refresh();
+    notify(summary, success !== chosen.length);
+  } catch (e) {
+    summary = `已完成 ${entries.length} 条，操作记录异常：${e.message}`;
+    notify(summary, true);
   } finally {
+    await refresh();
     applying = false;
     renderSuggestions();
     updateOptions();
-    notify(summary, success !== chosen.length);
   }
 }
 
+function displayBatch(batch) {
+  lastBatch = batch;
+  $('btn-undo').hidden = !batch;
+  $('btn-undo').title = batch ? `撤销上次整理（${batch.entries.length} 条）` : '';
+}
+
+async function saveBatch(entries) {
+  const batch = entries.length ? {id: crypto.randomUUID(), entries} : null;
+  if (batch) await chrome.storage.session.set({[undoKey]: batch});
+  else await chrome.storage.session.remove(undoKey);
+  displayBatch(batch);
+}
+
+function describeUndo(entry) {
+  const {type, source, target, tabs, windowId} = entry;
+  const label = {
+    close: '重新打开网页',
+    move: `从「${target?.title || '未命名'}」移回未分组`,
+    newgroup: `解散「${target?.title || '未命名'}」，保留页面`,
+    merge: `恢复原组「${source?.title || '未命名'}」`
+  }[type];
+  return `<div>${esc(label)}<small>${esc(windowName(windowId))} · ${tabs.length} 页</small>
+    ${type === 'close' ? '<small>' + esc(tabs[0].url) + '</small>' : ''}</div>`;
+}
+
+$('btn-undo').onclick = async () => {
+  if (!lastBatch || applying || activeRequest) return;
+  $('status-area').hidePopover();
+  const {id, entries} = lastBatch;
+  const reopening = entries.some(e => e.type === 'close');
+  const confirmed = await ask('撤销上次整理？',
+    `<p>仅恢复上次执行的 ${entries.length} 条操作。已变化的页面会跳过。</p>
+     <div class="preview-list undo-preview">${entries.map(describeUndo).join('')}</div>
+     ${reopening ? '<p class="undo-note">关闭的页面会重新访问原网址，无法恢复表单和页面状态。</p>' : ''}`,
+    '确认撤销');
+  if (!confirmed) return;
+  applying = true;
+  syncSelection();
+  updateOptions();
+  try {
+    await navigator.locks.request(undoKey, async () => {
+      const current = (await chrome.storage.session.get(undoKey))[undoKey];
+      if (current?.id !== id) throw new Error('其他窗口已更新撤销记录，请重新确认。');
+      const {failures, warnings, restored} = await undoBatch(entries, chrome);
+      if (restored) {
+        baselines = {};
+        items = pending();
+        await saveBatch(failures.map(f => f.entry));
+      }
+      showingUndo = true;
+      summary = `已撤销 ${restored} 条`;
+      if (failures.length) summary += `，${failures.length} 条未恢复，可重试。${failures[0].reason}`;
+      if (warnings.length) summary += '。' + [...new Set(warnings)].join('。');
+      notify(summary, failures.length || warnings.length);
+    });
+  } catch (e) { notify(e.message, true); }
+  finally {
+    await refresh();
+    applying = false;
+    renderSuggestions();
+    updateOptions();
+  }
+};
+
 async function init() {
   await Promise.all([initOverview(refresh), initSettings(changeOptions)]);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes[undoKey]) displayBatch(changes[undoKey].newValue);
+  });
+  displayBatch((await chrome.storage.session.get(undoKey))[undoKey]);
   const {tma_ai_rule: saved} = await chrome.storage.local.get('tma_ai_rule');
   if (saved) {
     const match = [...document.querySelectorAll('[name="ai-rule"]')].find(input => input.value === saved.type);

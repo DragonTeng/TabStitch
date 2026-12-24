@@ -47,12 +47,29 @@ The panel scans regular browser windows when opened. Refresh when the browser ch
 5. Expand **预览发送内容** to review the prompt. Requests include rules, temporary identifiers, page titles, hostnames and group names. Each group contributes up to six sample pages. Only hostnames are extracted from URL fields. Titles, group names and custom instructions may still contain private information.
 6. Click **生成整理建议**. You can cancel pending requests. Check the debug section for failed or malformed responses. Redact private information before sharing any debug text.
 
+### Incremental analysis (development build)
+
+Online tasks default to **增量分析**. Each task compares against its last successful run in the open panel. When tabs change, refresh the list and check the scope counts and prompt preview.
+
+- Organization sends new loose tabs and those with changed titles, URLs or windows, plus group names, sizes and hostname summaries for affected windows. Uncheck the option to group new pages with previously analyzed loose pages.
+- Merge analysis compares changed groups with other candidates in the same window using compact summaries for unchanged groups. With no actionable changes the panel skips the request.
+- Reopening the panel, changing the window scope or changing relevant models, rules or templates starts a full pass. Cancelled and failed requests do not advance the baseline. Local hostname grouping always checks the full selection.
+
 ### Review suggestions
 
 - Generating suggestions leaves tabs unchanged. Click titles to inspect pages, expand destination previews or rename proposed groups.
 - Apply individual suggestions or select several and click **执行所选**. Closing suggestions require opt-in, start unchecked and require confirmation before closing any page.
-- Rerunning a task replaces its suggestions and keeps compatible pending suggestions from the other task, even across scope changes. Check window names before applying a batch.
+- Incremental runs preserve compatible pending suggestions, edited names and selections. A full run replaces that task’s suggestions. The other task may retain pending actions even across scope changes. Check window names before applying a batch.
 - The extension checks tab identities, locations and group membership before execution. A failed action shows an error and stays pending.
+
+### Undo the last batch (development build)
+
+After applying a suggestion or batch, click **撤销** in the header, review the affected windows and pages, then click **确认撤销**. Undo covers the latest successful local or online batch. Another successful execution replaces it. Manual overview actions, duplicate cleanup and imports are excluded.
+
+- Moves and new groups return the affected pages to the ungrouped list. Merges recreate the original source group, attempting to restore its name, color, collapsed state and position.
+- Closed pages can only reopen their URLs in the original window if it still exists. Login state, history, scroll position and unsaved forms may be lost.
+- Changed pages or renamed destinations can prevent restoration. Only failed entries remain available for retry.
+- Analysis baselines stay in the open panel. Undo stores affected URLs, positions and group metadata in `chrome.storage.session` across panel openings. Restarting the browser, reloading or updating the extension clears undo.
 
 ### Cross-workspace migration
 
@@ -120,14 +137,14 @@ The [manifest](manifest.json) includes `https://*/*` to support custom HTTPS end
 | Request failed | For 401 check the key, 403 check access, 404 check the endpoint and model, and 429 check usage limits or request frequency. |
 | Timeout or incomplete response | Requests time out after 90 seconds. Try one window. Inspect the debug view for a complete JSON array. Redact debug text before sharing. |
 | Tab or group changed | Refresh and analyze again. Batches apply actions individually. Successful actions remain applied if another action fails. |
-| Keep pages open when removing a group | Choose **取消组合** to ungroup. **关闭整组** closes every page in the group. The extension has no one-click undo. |
+| Keep pages open when removing a group | Choose **取消组合** to ungroup. **关闭整组** closes all pages in the group and is outside the scope of undo. |
 
 ## Development and testing
 
 TabStitch uses Manifest V3, HTML, CSS and JavaScript modules with no build step. Run the tests from the repository root with Node.js 22.7 or later. No API key is required.
 
 ```bash
-node --test tests/analysis.test.mjs
+node --test
 ```
 
 ```
@@ -139,6 +156,8 @@ TabStitch/
 ├── sidepanel.js       # Navigation, analysis and review
 ├── overview.js        # Scan, search, group management and migration
 ├── analysis.js        # Local grouping, prompts, validation and execution
+├── incremental.js     # Scope comparison and pending suggestions
+├── undo.js            # Restore the latest batch of suggestions
 ├── settings.js        # Local configuration and model requests
 ├── ui.js              # Icons, dialogs and feedback
 ├── tests/             # Analysis tests

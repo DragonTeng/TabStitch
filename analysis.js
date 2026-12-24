@@ -47,10 +47,15 @@ export function promptFor(scope, task, rule, allowClose, template = templates[ta
     return windows.get(id);
   }
   const page = t => ({ title: cleanTitle(t.title), site: hostname(t.url) });
-  const groups = scope.groups.map((g, i) => ({
-    id: 'G' + (i + 1), window: windowCode(g.windowId), name: cleanTitle(g.title),
-    count: g.tabs.length, sample: g.tabs.slice(0, 6).map(page)
-  }));
+  const groups = scope.groups.map((g, i) => {
+    const contextOnly = scope.changed && !scope.changed.has(g.id);
+    return {
+      id: 'G' + (i + 1), window: windowCode(g.windowId), name: cleanTitle(g.title),
+      count: g.tabs.length,
+      ...(contextOnly ? {contextOnly: true, sites: [...new Set(g.tabs.map(t => hostname(t.url)))].slice(0, 3)}
+        : {sample: g.tabs.slice(0, 6).map(page)})
+    };
+  });
   const data = { EXISTING_GROUPS: groups };
   if (task === 'tabs') {
     data.UNGROUPED_TABS = scope.tabs.map((t, i) => ({
@@ -62,6 +67,9 @@ export function promptFor(scope, task, rule, allowClose, template = templates[ta
   }
   let prompt = template.replace(/\{\{(EXISTING_GROUPS|UNGROUPED_TABS)\}\}/g,
     (_, key) => JSON.stringify(data[key] || []));
+  if (scope.changed) prompt += task === 'merge'
+    ? '\n增量分析：contextOnly 组仅供比较，每条合并至少涉及一个未标记 contextOnly 的组。'
+    : '\n增量分析：只整理本次列出的未分组标签。contextOnly 是可移入的已有组摘要。';
   if (task === 'tabs') {
     prompt += '\n分组规则：' + rule;
     prompt += allowClose
@@ -104,6 +112,7 @@ export function validate(raw, scope, task, allowClose = false) {
       const dest = resolveGroup(groups, entry.target);
       if (!src || !dest || src === dest || src.windowId !== dest.windowId ||
           sources.has(src) || targets.has(src) || sources.has(dest)) continue;
+      if (scope.changed && !scope.changed.has(src.id) && !scope.changed.has(dest.id)) continue;
       sources.add(src);
       targets.add(dest);
       results.push({ type: 'merge', src, dest, tabs: src.tabs, reason });
@@ -160,17 +169,38 @@ export async function applySuggestion(item, api) {
   const changed = new Error('标签或分组已变化，请重新分析。');
   const live = await Promise.all(tabs.map(t => api.tabs.get(t.id)));
   if (!live.every((t, i) => !t.pinned && sameTab(tabs[i], t))) throw changed;
+  // Capture the live positions and group attributes immediately before the mutation.
+  const undo = {
+    type, windowId: live[0].windowId,
+    tabs: live.map(({id, index, url}) => ({id, index, url}))
+  };
   for (const group of [src, dest].filter(Boolean)) {
     const now = await api.tabGroups.get(group.id);
     if (now.windowId !== group.windowId || (now.title || '未命名') !== group.title) throw changed;
+    if (group === src) {
+      undo.source = {title: now.title || '', color: now.color, collapsed: now.collapsed};
+    } else {
+      undo.target = {id: now.id, title: now.title || ''};
+    }
   }
   if (src && (await api.tabs.query({groupId: src.id})).length !== tabs.length) throw changed;
   const tabIds = tabs.map(t => t.id);
-  if (type === 'close') return api.tabs.remove(tabIds);
-  if (dest) return api.tabs.group({tabIds, groupId: dest.id});
+  if (type === 'close') {
+    await api.tabs.remove(tabIds);
+    return {undo};
+  }
+  if (dest) {
+    await api.tabs.group({tabIds, groupId: dest.id});
+    return {undo};
+  }
   const title = item.name.trim();
   if (!title) throw new Error('请填写组名。');
   const id = await api.tabs.group({tabIds, createProperties: {windowId: tabs[0].windowId}});
   try { await api.tabGroups.update(id, {title}); }
-  catch { throw new Error('已分组，但命名失败，请在浏览器中修改组名。'); }
+  catch {
+    undo.target = {id, title: ''};
+    return {undo, warning: '已分组，但命名失败。可撤销或在浏览器中修改组名。'};
+  }
+  undo.target = {id, title};
+  return {undo};
 }

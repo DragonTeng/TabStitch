@@ -40,8 +40,12 @@ Review the prompt before online analysis. Group exports copy full URLs to the cl
 
 ## 开发 · Development
 
+当前开发版新增增量分析和撤销上次整理。上方 3.3.0 安装包尚未包含这两项功能。
+
+The development build adds incremental analysis and undo for the last batch. The 3.3.0 ZIP above predates these changes.
+
 [开发与测试](README-ZH.md#开发与测试) · [Development and testing](README-EN.md#development-and-testing)
 
 ```bash
-node --test tests/analysis.test.mjs
+node --test
 ```

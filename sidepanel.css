@@ -90,6 +90,14 @@ header {
 .brand { padding: 12px var(--gap) 7px; gap: 5px; }
 .brand img { border-radius: 9px; margin-right: 4px; }
 .brand strong { font-size: 18px; letter-spacing: -.6px; }
+#btn-undo[hidden] + #btn-scan { margin-left: auto; }
+#btn-undo { gap: 3px; padding: 0 5px; background: var(--tint); }
+#btn-undo .icon { width: 16px; }
+#delta-row { font-size: 12px; flex-wrap: wrap; }
+#delta-count { color: var(--accent); font-weight: 600; }
+.undo-preview > div { padding: 7px 0; border-bottom: 1px solid var(--border); }
+.undo-preview small { overflow-wrap: anywhere; }
+.undo-note { color: var(--red); }
 .brand .icon { height: 19px; width: 19px; }
 nav { padding: 0 var(--gap); display: flex; }
 nav button { flex: 1; min-height: 42px; padding: 0; position: relative; border-radius: 0; }
