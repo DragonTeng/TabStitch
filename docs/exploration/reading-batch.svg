@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="874" viewBox="0 0 1160 874" role="img" aria-labelledby="title desc" font-family="Segoe UI, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title id="title">批量筛读与找回资料</title>
+<desc id="desc">选中五页，核对要发送的两篇长文，处理失败项，最后用关键词找回两篇资料。</desc>
+<rect x="0" y="0" width="1160" height="874" rx="0" fill="#eef0f9" stroke="none"/>
+<text x="25" y="31" font-size="15" fill="#6144d6" font-weight="700" text-anchor="start">TabStitch   /   v3.6.0</text>
+<text x="24" y="70" font-size="26" fill="#20233c" font-weight="700" text-anchor="start">批量筛读与找回资料</text>
+<text x="1134" y="32" font-size="14" fill="#606780" font-weight="600" text-anchor="end">产品设计草案    ·    待确认</text>
+<text x="1134" y="68" font-size="14" fill="#606780" font-weight="500" text-anchor="end">示例  B    /    5 页已选    ·    2 次请求    ·    1 页重试</text>
+<rect x="24" y="94" width="26" height="26" rx="9" fill="#6144d6" stroke="none"/>
+<text x="37" y="112" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">01</text>
+<text x="60" y="113" font-size="17" fill="#20233c" font-weight="700" text-anchor="start">逐页核对</text>
+<text x="380" y="112" font-size="12" fill="#606780" font-weight="400" text-anchor="end">未打开的页面需另行选择</text>
+<g transform="translate(24 132)">
+<rect x="0" y="0" width="360" height="718" rx="18" fill="#f7f8fd" stroke="#d6dae9"/>
+<text x="18" y="33" font-size="14" fill="#6144d6" font-weight="600" text-anchor="start">‹  离线笔记选型</text>
+<text x="338" y="33" font-size="12" fill="#606780" font-weight="600" text-anchor="end">•••</text>
+<text x="17" y="68" font-size="19" fill="#20233c" font-weight="700" text-anchor="start">发送前检查</text>
+<text x="340" y="67" font-size="13" fill="#606780" font-weight="600" text-anchor="end">已选 5 页</text>
+<rect x="14" y="85" width="332" height="63" rx="10" fill="#efecff" stroke="none"/>
+<text x="29" y="110" font-size="15" fill="#6144d6" font-weight="700" text-anchor="start">将发送 2 页   ·   共 4,260 字</text>
+<text x="29" y="133" font-size="13" fill="#6144d6" font-weight="400" text-anchor="start">每页独立生成，预计 2 次请求。</text>
+<rect x="14" y="160" width="332" height="71" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<rect x="28" y="175" width="16" height="16" rx="5" fill="#6144d6" stroke="none"/>
+<path d="M32 183 l3 3 5 -6" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="54" y="188" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">离线编辑指南</text>
+<text x="28" y="213" font-size="12" fill="#606780" font-weight="400" text-anchor="start">docs.example.org  ·  正文</text>
+<text x="330" y="187" font-size="13" fill="#606780" font-weight="600" text-anchor="end">1,860 字</text>
+<text x="330" y="213" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">核对正文</text>
+<rect x="14" y="239" width="332" height="71" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<rect x="28" y="254" width="16" height="16" rx="5" fill="#6144d6" stroke="none"/>
+<path d="M32 262 l3 3 5 -6" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="54" y="267" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">同步与冲突</text>
+<text x="28" y="292" font-size="12" fill="#606780" font-weight="400" text-anchor="start">sync.example.org  ·  正文</text>
+<text x="330" y="266" font-size="13" fill="#606780" font-weight="600" text-anchor="end">2,400 字</text>
+<text x="330" y="292" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">核对正文</text>
+<rect x="14" y="318" width="332" height="71" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="28" y="346" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">旧版更新记录</text>
+<text x="28" y="371" font-size="12" fill="#606780" font-weight="400" text-anchor="start">notes.example.org</text>
+<text x="330" y="345" font-size="13" fill="#08765b" font-weight="600" text-anchor="end">可复用</text>
+<text x="330" y="371" font-size="12" fill="#606780" font-weight="600" text-anchor="end">无需发送</text>
+<rect x="14" y="397" width="332" height="71" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="28" y="425" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">帐号与权限</text>
+<text x="28" y="450" font-size="12" fill="#606780" font-weight="400" text-anchor="start">account.example.org</text>
+<text x="330" y="424" font-size="13" fill="#99530b" font-weight="600" text-anchor="end">未打开</text>
+<text x="330" y="450" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">打开 1 页并提取</text>
+<rect x="14" y="476" width="332" height="71" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="28" y="504" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">价格说明</text>
+<text x="28" y="529" font-size="12" fill="#606780" font-weight="400" text-anchor="start">plans.example.org</text>
+<text x="330" y="503" font-size="13" fill="#99530b" font-weight="600" text-anchor="end">登录提示</text>
+<text x="330" y="529" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">改用摘录</text>
+<text x="19" y="579" font-size="13" fill="#20233c" font-weight="600" text-anchor="start">DeepSeek  ·  deepseek-chat</text>
+<text x="340" y="579" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">查看发送详情</text>
+<rect x="19" y="597" width="16" height="16" rx="5" fill="#fff" stroke="#a8aec4"/>
+<text x="45" y="611" font-size="13" fill="#20233c" font-weight="400" text-anchor="start">保存核对用短引文</text>
+<rect x="14" y="631" width="332" height="44" rx="10" fill="#6144d6" stroke="none"/>
+<text x="180" y="658" font-size="14" fill="#fff" font-weight="600" text-anchor="middle">为 2 页生成摘要和关键词</text>
+<text x="180" y="697" font-size="12" fill="#606780" font-weight="400" text-anchor="middle">未勾选的内容不会发送给模型</text>
+</g>
+<rect x="400" y="94" width="26" height="26" rx="9" fill="#6144d6" stroke="none"/>
+<text x="413" y="112" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">02</text>
+<text x="436" y="113" font-size="17" fill="#20233c" font-weight="700" text-anchor="start">保留成功结果</text>
+<text x="756" y="112" font-size="12" fill="#606780" font-weight="400" text-anchor="end">只重试失败页</text>
+<g transform="translate(400 132)">
+<rect x="0" y="0" width="360" height="718" rx="18" fill="#f7f8fd" stroke="#d6dae9"/>
+<text x="18" y="33" font-size="14" fill="#6144d6" font-weight="600" text-anchor="start">‹  离线笔记选型</text>
+<text x="338" y="33" font-size="12" fill="#606780" font-weight="600" text-anchor="end">•••</text>
+<text x="18" y="68" font-size="19" fill="#20233c" font-weight="700" text-anchor="start">本次处理结果</text>
+<text x="340" y="67" font-size="13" fill="#606780" font-weight="600" text-anchor="end">共 5 页</text>
+<rect x="14" y="86" width="332" height="64" rx="10" fill="#e2f7ee" stroke="none"/>
+<text x="28" y="112" font-size="15" fill="#08765b" font-weight="700" text-anchor="start">新增 1 页  ·  复用 1 页</text>
+<text x="28" y="136" font-size="13" fill="#08765b" font-weight="400" text-anchor="start">还有 3 页未完成，已保存的结果可随时查看。</text>
+<rect x="14" y="163" width="332" height="73" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="28" y="191" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">离线编辑指南</text>
+<rect x="256" y="174" width="75" height="25" rx="8" fill="#e2f7ee" stroke="none"/>
+<text x="293.5" y="191" font-size="12" fill="#08765b" font-weight="600" text-anchor="middle">新增</text>
+<text x="28" y="218" font-size="12" fill="#606780" font-weight="400" text-anchor="start">已保存摘要和 4 个关键词</text>
+<text x="330" y="218" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">查看摘要</text>
+<rect x="14" y="244" width="332" height="73" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="28" y="272" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">同步与冲突</text>
+<rect x="256" y="255" width="75" height="25" rx="8" fill="#fff2dc" stroke="none"/>
+<text x="293.5" y="272" font-size="12" fill="#99530b" font-weight="600" text-anchor="middle">生成失败</text>
+<text x="28" y="299" font-size="12" fill="#606780" font-weight="400" text-anchor="start">请求超时，正文仍在本机</text>
+<text x="330" y="299" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">检查正文</text>
+<rect x="14" y="325" width="332" height="73" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="28" y="353" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">旧版更新记录</text>
+<rect x="256" y="336" width="75" height="25" rx="8" fill="#e2f7ee" stroke="none"/>
+<text x="293.5" y="353" font-size="12" fill="#08765b" font-weight="600" text-anchor="middle">复用</text>
+<text x="28" y="380" font-size="12" fill="#606780" font-weight="400" text-anchor="start">内容与上次相同，未发送</text>
+<text x="330" y="380" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">查看摘要</text>
+<rect x="14" y="406" width="332" height="73" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="28" y="434" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">帐号与权限</text>
+<rect x="256" y="417" width="75" height="25" rx="8" fill="#fff2dc" stroke="none"/>
+<text x="293.5" y="434" font-size="12" fill="#99530b" font-weight="600" text-anchor="middle">未打开</text>
+<text x="28" y="461" font-size="12" fill="#606780" font-weight="400" text-anchor="start">未访问该网站</text>
+<text x="330" y="461" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">打开并提取</text>
+<rect x="14" y="487" width="332" height="73" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="28" y="515" font-size="15" fill="#20233c" font-weight="600" text-anchor="start">价格说明</text>
+<rect x="256" y="498" width="75" height="25" rx="8" fill="#fff2dc" stroke="none"/>
+<text x="293.5" y="515" font-size="12" fill="#99530b" font-weight="600" text-anchor="middle">提取失败</text>
+<text x="28" y="542" font-size="12" fill="#606780" font-weight="400" text-anchor="start">只读到登录提示</text>
+<text x="330" y="542" font-size="12" fill="#6144d6" font-weight="600" text-anchor="end">改用摘录</text>
+<text x="18" y="599" font-size="13" fill="#606780" font-weight="400" text-anchor="start">重试前可再次核对要发送的 2,400 字。</text>
+<rect x="14" y="627" width="332" height="44" rx="10" fill="#6144d6" stroke="none"/>
+<text x="180" y="654" font-size="14" fill="#fff" font-weight="600" text-anchor="middle">仅重试生成失败的 1 页</text>
+<text x="180" y="695" font-size="12" fill="#606780" font-weight="400" text-anchor="middle">已成功和已复用的页面不会再次请求</text>
+</g>
+<rect x="776" y="94" width="26" height="26" rx="9" fill="#6144d6" stroke="none"/>
+<text x="789" y="112" font-size="12" fill="#fff" font-weight="700" text-anchor="middle">03</text>
+<text x="812" y="113" font-size="17" fill="#20233c" font-weight="700" text-anchor="start">凭关键词找回网页</text>
+<text x="1132" y="112" font-size="12" fill="#606780" font-weight="400" text-anchor="end">重试成功后  ·  2 条命中</text>
+<g transform="translate(776 132)">
+<rect x="0" y="0" width="360" height="718" rx="18" fill="#f7f8fd" stroke="#d6dae9"/>
+<rect x="13" y="13" width="334" height="40" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="58" y="38" font-size="13" fill="#606780" font-weight="600" text-anchor="middle">标签总览</text>
+<text x="140" y="38" font-size="13" fill="#606780" font-weight="600" text-anchor="middle">AI 分析</text>
+<text x="222" y="38" font-size="13" fill="#606780" font-weight="600" text-anchor="middle">建议</text>
+<rect x="262" y="17" width="81" height="32" rx="9" fill="#6144d6" stroke="none"/>
+<text x="304" y="38" font-size="13" fill="#fff" font-weight="600" text-anchor="middle">资料集</text>
+<text x="18" y="84" font-size="19" fill="#20233c" font-weight="700" text-anchor="start">‹  离线笔记选型</text>
+<rect x="237" y="64" width="106" height="25" rx="8" fill="#e2f7ee" stroke="none"/>
+<text x="290" y="81" font-size="12" fill="#08765b" font-weight="600" text-anchor="middle">已摘要  3 / 6</text>
+<text x="19" y="111" font-size="13" fill="#606780" font-weight="400" text-anchor="start">断网能否编辑？恢复联网后如何处理冲突？</text>
+<rect x="16" y="129" width="111" height="36" rx="10" fill="#fff" stroke="#dfe3f0"/>
+<text x="71.5" y="152" font-size="14" fill="#6144d6" font-weight="600" text-anchor="middle">＋ 添加网页</text>
+<rect x="135" y="129" width="112" height="36" rx="10" fill="#fff" stroke="#dfe3f0"/>
+<text x="191" y="152" font-size="14" fill="#6144d6" font-weight="600" text-anchor="middle">重开 6 页</text>
+<rect x="255" y="129" width="89" height="36" rx="10" fill="#fff" stroke="#dfe3f0"/>
+<text x="299.5" y="152" font-size="14" fill="#6144d6" font-weight="600" text-anchor="middle">导出</text>
+<rect x="16" y="178" width="328" height="39" rx="10" fill="#fff" stroke="#dfe3f0"/>
+<circle cx="36" cy="196" r="6" stroke="#606780" fill="none" stroke-width="1.6"/><path d="M40 201 l5 5" stroke="#606780" stroke-width="1.6"/>
+<text x="57" y="202" font-size="13" fill="#606780" font-weight="400" text-anchor="start">搜索标题、备注、摘要或关键词</text>
+<rect x="16" y="230" width="55" height="25" rx="8" fill="#efecff" stroke="none"/>
+<text x="43.5" y="247" font-size="12" fill="#6144d6" font-weight="600" text-anchor="middle">全部</text>
+<text x="88" y="248" font-size="13" fill="#606780" font-weight="400" text-anchor="start">待摘要</text>
+<text x="160" y="248" font-size="13" fill="#606780" font-weight="400" text-anchor="start">已摘要</text>
+<text x="340" y="248" font-size="13" fill="#6144d6" font-weight="600" text-anchor="end">选择</text>
+<rect x="16" y="274" width="160" height="25" rx="8" fill="#efecff" stroke="none"/>
+<text x="96" y="291" font-size="12" fill="#6144d6" font-weight="600" text-anchor="middle">关键词  ·  冲突副本   ×</text>
+<text x="192" y="291" font-size="13" fill="#606780" font-weight="400" text-anchor="start">2 条结果</text>
+<text x="341" y="291" font-size="13" fill="#6144d6" font-weight="600" text-anchor="end">清除筛选</text>
+<rect x="14" y="315" width="332" height="163" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="29" y="342" font-size="16" fill="#20233c" font-weight="700" text-anchor="start">离线编辑指南</text>
+<text x="29" y="364" font-size="12" fill="#606780" font-weight="400" text-anchor="start">docs.example.org</text>
+<text x="330" y="345" font-size="13" fill="#6144d6" font-weight="600" text-anchor="end">查看摘要</text>
+<text x="29" y="391" font-size="13" fill="#606780" font-weight="400" text-anchor="start">我的备注   记得确认首次离线的条件。</text>
+<text x="29" y="419" font-size="13" fill="#20233c" font-weight="400" text-anchor="start">AI 摘要   多设备修改同一段时会保留冲突副本。</text>
+<rect x="29" y="436" width="78" height="25" rx="8" fill="#6144d6" stroke="none"/>
+<text x="68" y="453" font-size="12" fill="#fff" font-weight="600" text-anchor="middle">冲突副本</text>
+<rect x="115" y="436" width="78" height="25" rx="8" fill="#efecff" stroke="none"/>
+<text x="154" y="453" font-size="12" fill="#6144d6" font-weight="600" text-anchor="middle">离线编辑</text>
+<rect x="201" y="436" width="41" height="25" rx="8" fill="#efecff" stroke="none"/>
+<text x="221.5" y="453" font-size="12" fill="#6144d6" font-weight="600" text-anchor="middle">+2</text>
+<rect x="14" y="490" width="332" height="163" rx="12" fill="#fff" stroke="#dfe3f0"/>
+<text x="29" y="517" font-size="16" fill="#20233c" font-weight="700" text-anchor="start">同步与冲突</text>
+<text x="29" y="539" font-size="12" fill="#606780" font-weight="400" text-anchor="start">sync.example.org</text>
+<text x="330" y="520" font-size="13" fill="#6144d6" font-weight="600" text-anchor="end">查看摘要</text>
+<text x="29" y="569" font-size="13" fill="#20233c" font-weight="400" text-anchor="start">AI 摘要   发生冲突时，可从同步记录中打开</text>
+<text x="29" y="591" font-size="13" fill="#20233c" font-weight="400" text-anchor="start">冲突副本，对照两份文档逐段核对修改。</text>
+<rect x="29" y="612" width="78" height="25" rx="8" fill="#6144d6" stroke="none"/>
+<text x="68" y="629" font-size="12" fill="#fff" font-weight="600" text-anchor="middle">冲突副本</text>
+<rect x="115" y="612" width="78" height="25" rx="8" fill="#efecff" stroke="none"/>
+<text x="154" y="629" font-size="12" fill="#6144d6" font-weight="600" text-anchor="middle">同步记录</text>
+<rect x="201" y="612" width="41" height="25" rx="8" fill="#efecff" stroke="none"/>
+<text x="221.5" y="629" font-size="12" fill="#6144d6" font-weight="600" text-anchor="middle">+1</text>
+<text x="180" y="689" font-size="12" fill="#606780" font-weight="400" text-anchor="middle">在搜索框再输入「指南」，即可缩小到 1 条</text>
+</g>
+</svg>

@@ -4,13 +4,23 @@
 
 ## Install and update
 
-TabStitch v3.5.0 adds local collections. Choose **保存网页** to save links and **资料集** to search, reopen, back up or export a selection. Research exports omit full URLs and notes by default. Review titles and hosts before sharing. See the [standalone Skill](skills/tabstitch/SKILL.md). The two ZIP files can be used independently.
+**v3.6.0** adds a [compact group overview](#tab-overview), [page summaries and keywords](#reading-web-pages) and optional enhanced backups.
 
-1. Extract [TabStitch-v3.5.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-v3.5.0.zip) or run `git clone https://github.com/DragonTeng/TabStitch.git`.
+Choose **保存网页** to save links and **资料集** to search, reopen, back up or export a selection. Research exports omit full URLs and notes by default. Review titles and hosts before sharing. See the [standalone Skill](skills/tabstitch/SKILL.md). The two ZIP files can be used independently.
+
+1. Extract [TabStitch-v3.6.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.6.0/TabStitch-v3.6.0.zip) or run `git clone https://github.com/DragonTeng/TabStitch.git`.
 2. Open `edge://extensions/` or `chrome://extensions/` and enable **Developer mode**.
 3. Click **Load unpacked**, choose the directory that directly contains `manifest.json` and pin TabStitch to the toolbar. Click the icon to open the side panel.
 
-To update, extract all files into the original installation directory or pull the latest source. Reload TabStitch on the extensions page, check for version **3.5.0** and reopen the panel. The refresh button inside the panel only rescans tabs. [Read the changelog](CHANGELOG.md)
+**Export a plain JSON backup before upgrading.** The older extension cannot open the upgraded database directly. Extract all files into the original installation directory or pull the latest source. Reload TabStitch on the extensions page, verify version **3.6.0** and reopen the panel. The refresh button inside the panel only rescans tabs. [Read the changelog](CHANGELOG.md)
+
+## Reading web pages
+
+In **资料集**, click **提取正文** on a saved page or select up to five entries. Opening a closed bookmark visits the site. Grant the optional scripting permission to extract from accessible pages, or paste a manual excerpt. Review the numbered paragraphs locally and deselect sensitive text. Copying text works without a key.
+
+Check the endpoint and request preview before generating. Each page uses a separate request for up to 12,000 characters. Summaries, key points and searchable keywords stay in the local library. Click a paragraph number to inspect the supporting quote. Full text is temporary. To keep quotes after leaving, enable **保存核对用短引文** before generating. Retry failed pages separately. Stopping cannot recall requests already sent.
+
+Choose **导出 → 增强 JSON 备份** to include AI results and saved excerpts. Restore as a new collection with **从备份恢复**. Plain v1 backups and Skill research files omit AI results. Markdown can optionally include summaries, points and keywords. Both backup types contain private links and notes in plain text. Back up before upgrading. The older extension cannot open the upgraded IndexedDB directly.
 
 ## TabStitch Skill
 
@@ -43,7 +53,9 @@ Duplicate checks always apply within a destination. To keep only the first occur
 The panel scans regular browser windows when opened. Refresh when the browser changes. Search by title, URL or group name. Counts follow the search.
 
 - **未分组 (Ungrouped)** lists web pages outside groups. Click a title to switch tabs. The × immediately closes an unpinned tab.
-- **标签组 (Groups)** lists groups by window. Use the pencil to name a window. Select groups to export, ungroup or close them. Ungrouping keeps pages open. Closing a group requires confirmation. Search matches entire groups, including all their pages.
+- **标签组 (Groups)** puts the current window first and highlights the active page. Expand groups independently. Refresh preserves valid expansion states for this panel. Searching for a title or URL reveals matching pages. Clear the search to restore the previous view.
+- Use **⋯** to change a group's name and color, save it to a collection, export, ungroup or close it. The pencil only changes a window alias. Use the arrow beside an unpinned page to move it to another existing group in the same window. Moving the last page removes its old group.
+- **选择组 (Select groups)** adds per-group, per-window and all-group checkboxes. The bottom bar counts **every page in the selected groups**, including hidden search results. Ungroup keeps pages open. Closing a group closes every member. Review the confirmation carefully. Manual changes are outside AI undo. [Screenshots and group guide](docs/tab-groups.md)
 - **重复 (Duplicates)** compares addresses while ignoring URL fragments. Review the proposed removals carefully, since some sites use fragments for navigation. Cleanup keeps pinned pages and otherwise prefers an active copy.
 
 ### AI analysis
@@ -140,15 +152,16 @@ Example merge response moving the contents of G2 into G1 and keeping G1
 
 | Action | Data handling |
 |---|---|
-| Collections | Full URLs, titles, goals and notes stay in IndexedDB. Backups contain the complete collection. Research files use the previewed selection and are not uploaded automatically. Back up before uninstalling. |
+| Collections | Full URLs, titles, goals and notes stay in IndexedDB. Plain backups omit AI results. Enhanced backups include them and any saved quotes. Research files use the previewed selection and are not uploaded automatically. Back up before uninstalling. |
 | Overview, search and local grouping | Tab and group permissions allow the extension to read titles, URLs, window and group details. Local grouping makes no model requests. The overview may load site icons. |
 | Save settings | API keys, profiles, templates, grouping preferences and window aliases stay in `chrome.storage.local`. TabStitch applies no additional encryption to keys. Delete a profile in AI settings to remove its saved key. |
 | Incremental analysis and undo | The current panel keeps analysis baselines in memory. Undo temporarily stores full URLs, positions and group details for the last batch in `chrome.storage.session`. |
-| Online analysis | The configured endpoint receives the prompt and authentication information. The extension extracts hostnames from URL fields and truncates titles and group names. It does not read page bodies. Titles, names and custom templates may still contain sensitive information. |
+| Reading | Optional `scripting` access enables local extraction for selected pages with site access. Generating summaries sends the selected text to the configured service. |
+| Tab analysis | The configured endpoint receives the prompt and authentication information. The extension extracts hostnames from URL fields and truncates titles and group names. Tab grouping does not read page bodies. Titles, names and custom templates may still contain sensitive information. |
 | Tab group migration in Overview | Clicking import reads the clipboard. Export writes group names, colors, full URLs and export times. Avoid sharing exports containing private links or tokens. |
 | Bookmark import | Only the direct browser option requests the optional `bookmarks` permission. The browser may describe read and write access. TabStitch reads the tree without altering it. Revoke access with **撤销书签权限** in the import menu. HTML import works without this permission. No bookmarks are sent to AI during import. |
 
-The [manifest](manifest.json) includes `https://*/*` to support custom HTTPS endpoints. Model requests start only when you generate online suggestions. Cancelling stops the local request but cannot recall data already sent.
+The [manifest](manifest.json) includes `https://*/*` to support custom HTTPS endpoints. Web page extraction is subject to host access. Model requests start when you generate online suggestions or summaries. Cancelling stops the local request but cannot recall data already sent.
 
 ## Troubleshooting
 
@@ -179,7 +192,9 @@ TabStitch/
 ├── sidepanel.html     # Panel structure
 ├── sidepanel.css      # Responsive and dark theme styles
 ├── sidepanel.js       # Navigation, analysis and review
-├── overview.js        # Scan, search, group management and migration
+├── reading*.js        # On-demand reading, previews, model calls and enhanced backups
+├── overview.js        # Scan, search, group tree and selection
+├── group-actions.js   # On-demand group edits, moves and bulk operations
 ├── analysis.js        # Local grouping, prompts, validation and execution
 ├── incremental.js     # Scope comparison and pending suggestions
 ├── undo.js            # Restore the latest batch of suggestions

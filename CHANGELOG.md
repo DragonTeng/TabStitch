@@ -2,6 +2,33 @@
 
 [使用指南](README-ZH.md) · [English guide](README-EN.md) · [GitHub Releases](https://github.com/DragonTeng/TabStitch/releases)
 
+## [3.6.0](https://github.com/DragonTeng/TabStitch/releases/tag/v3.6.0) · 2026-12-29
+
+[下载插件 / Download extension](https://github.com/DragonTeng/TabStitch/releases/download/v3.6.0/TabStitch-v3.6.0.zip) · [标签组图文指南](https://github.com/DragonTeng/TabStitch/blob/v3.6.0/docs/tab-groups.md) · [网页阅读与增强备份](https://github.com/DragonTeng/TabStitch/blob/v3.6.0/docs/reading.md) · [English guide](https://github.com/DragonTeng/TabStitch/blob/v3.6.0/README-EN.md)
+
+### 中文
+
+**升级前请先导出普通 JSON 备份。** 首次使用新版资料集会升级本机数据库。v3.5.0 无法直接读取升级后的数据库，如需回退，请在独立浏览器配置中恢复普通备份。
+
+- **标签总览**　当前窗口排在最前，活动页高亮。各组可以独立展开，刷新后保留有效的展开状态。搜索标题或网址时，直接显示命中的网页。
+- **标签组管理**　点「⋯」编辑组名和颜色，点网页行的箭头将网页移到同窗口的其他组。批量选择支持按窗口勾选，底栏显示整组页数。取消组合和关闭整组前可核对范围。
+- **网页阅读**　从资料集选取 1–5 页，在本机预览正文、选区或手动摘录。确认后每页单独调用模型，生成摘要、带段落依据的要点和可搜索关键词。支持复用已有结果、停止任务和单独重试失败页。
+- **隐私与迁移**　读取网页时按需申请可选的 `scripting` 权限。全文只作临时处理，短引文默认不保存。增强 JSON 备份可恢复 AI 结果和已保存的引文。普通备份和 Skill 研究文件保持 v1 格式，Markdown 可选附加 AI 结果。
+
+下载 `TabStitch-v3.6.0.zip`，完整解压至原安装目录，保留 `skills/tabstitch/scripts/format.mjs`，在 Edge 或 Chrome 扩展管理页重新加载。首次安装请开启开发人员模式，选择「加载解压缩的扩展」，指向包含 `manifest.json` 的目录。
+
+### English
+
+**Export a plain JSON backup before upgrading.** Opening collections upgrades the local database. Version 3.5.0 cannot open it directly. To roll back, restore the plain backup in a separate browser profile.
+
+- Browse compact groups with the current window first, see the active tab and jump directly to matching pages. Edit names and colors, move tabs within a window and review full group counts before batch actions.
+- Review extracted text or manual excerpts locally. Confirm which paragraphs to send for summaries, source references and searchable keywords. Process up to five pages at a time, reuse results and retry failed pages individually.
+- Page extraction uses optional `scripting` access. Full text is temporary. Short quotes are opt-in. Enhanced JSON backups restore AI results and saved quotes. Plain backups and Skill research exports retain their v1 formats.
+
+Extract the entire extension ZIP into the original installation directory and reload TabStitch in Edge or Chrome. For a new installation, enable Developer mode and load the unpacked directory containing `manifest.json`.
+
+[Skill v1.0.0 · 独立下载 / Optional download](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-Skill-v1.0.0.zip) · [完整变更 / Full diff](https://github.com/DragonTeng/TabStitch/compare/v3.5.0...v3.6.0)
+
 ## [3.5.0](https://github.com/DragonTeng/TabStitch/releases/tag/v3.5.0) · 2026-12-29
 
 [浏览器插件 / Extension](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-v3.5.0.zip) · [Skill v1.0.0](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-Skill-v1.0.0.zip) · [使用指南 / Guide](docs/collections-and-skill.md)

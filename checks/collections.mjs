@@ -36,7 +36,7 @@ async function start() {
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
   await page.goto(worker.url().replace('background.js','sidepanel.html'));
   await page.waitForFunction(()=>document.querySelector('#total').textContent!=='–');
-  assert.equal(await page.evaluate(()=>chrome.runtime.getManifest().version),'3.5.0');
+  assert.equal(await page.evaluate(()=>chrome.runtime.getManifest().version),'3.6.0');
 }
 async function exportFile(name) {
   const wait = page.waitForEvent('download');
@@ -78,7 +78,8 @@ try {
   });
   await click('#btn-scan');
   await click('[data-list=groups]');
-  await click('.group [data-save-groups]');
+  await click('[data-group-menu]');
+  await click('#group-menu [data-save-groups]');
   await fill('goal','哪种方案可以离线编辑？');
   assert.match(await $('#lib-count').innerText(),/新增 2 页.*本批重复 1/);
   await shot('save');
@@ -86,6 +87,19 @@ try {
   await click('#saved-link button');
   await $('[data-item]').waitFor();
   assert.equal(await page.locator('[data-item]').count(),2);
+  assert(!await page.evaluate(()=>chrome.permissions.contains({permissions:['scripting']})));
+  await page.evaluate(()=>{chrome.permissions.request=async()=>false;});
+  await page.locator('[data-read]').nth(1).click();
+  await click('[data-r=allow]');
+  await page.getByText(/未授权读取网页/).waitFor();
+  await click('[data-r=manual]');
+  await $('#read-paste').fill('这是拒绝浏览器读取权限后，由用户自行粘贴的内容。仅本机核对，不进行模型请求。');
+  await click('[data-r=paste]');
+  await $('[data-p]').waitFor();
+  assert(await $('[data-r=send]').isDisabled());
+  await click('[data-r=back]');
+  await click('#dialog [value=ok]');
+  console.log('PASS optional scripting denial and no-key manual fallback');
   await click('[data-item]');
   await fill('note','仅本地保留 PRIVATE_NOTE');
   await ok();

@@ -4,7 +4,6 @@ import { currentConfig, openSettings, savedTemplates, initSettings, requestSugge
 import { scopeFor, canMerge, groupBySite, instructions, promptFor, parseSuggestions, validate, applySuggestion } from './analysis.js';
 import { analysisKey, planAnalysis, combinePlans, reconcile } from './incremental.js';
 import { undoBatch } from './undo.js';
-import { initLibrary } from './collections.js';
 
 let task = 'tabs';
 let items = [];
@@ -392,7 +391,15 @@ $('btn-undo').onclick = async () => {
 };
 
 async function init() {
-  initLibrary(showView);
+  // Loading the overview never opens the library database or loads reading tools.
+  let library;
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn || (!library && !btn.matches('[data-view="library"],#save-window,[data-save-page],[data-save-groups]'))) return;
+    library ??= import('./collections.js').then(m => m.initLibrary(showView))
+      .catch(err => { library = null; throw err; });
+    library.then(dispatch => dispatch(btn)).catch(err => notify(err.message,true));
+  });
   await Promise.all([initOverview(refresh), initSettings(changeOptions)]);
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'session' && changes[undoKey]) displayBatch(changes[undoKey].newValue);

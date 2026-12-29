@@ -34,9 +34,10 @@ export function appendPages(record, pages) {
 let connection;
 function open() {
   if (!connection) connection = new Promise((resolve,reject) => {
-    const req = indexedDB.open('tabstitch-collections', 1);
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('collections',{keyPath:'collection.id'}).createIndex('name','key',{unique:true});
+    const req = indexedDB.open('tabstitch-collections', 2);
+    req.onupgradeneeded = event => {
+      if (event.oldVersion < 1) req.result.createObjectStore('collections',{keyPath:'collection.id'}).createIndex('name','key',{unique:true});
+      req.result.createObjectStore('readings');
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -49,12 +50,62 @@ function open() {
   return connection;
 }
 
-export async function listCollections() {
+export async function listCollections(withReadings=false) {
   const db = await open();
   return new Promise((resolve,reject) => {
-    const req = db.transaction('collections').objectStore('collections').getAll();
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => resolve(req.result.sort((a,b) => Date.parse(b.collection.updatedAt) - Date.parse(a.collection.updatedAt)));
+    const tx = db.transaction(withReadings ? ['collections','readings'] : 'collections');
+    const req = tx.objectStore('collections').getAll();
+    const results = withReadings && tx.objectStore('readings').getAll();
+    tx.onabort = () => reject(tx.error);
+    tx.oncomplete = () => {
+      if (results) {
+        const byId = new Map(req.result.map(r=>[r.collection.id,r]));
+        for (const {collectionId,itemId,result} of results.result) {
+          const record = byId.get(collectionId);
+          if (record) (record.readings ??= {})[itemId] = result;
+        }
+      }
+      resolve(req.result.sort((a,b) => Date.parse(b.collection.updatedAt) - Date.parse(a.collection.updatedAt)));
+    };
+  });
+}
+
+// Avoid reloading unrelated collections and their summaries for each queued page.
+export async function checkReading(id,item,version) {
+  const db=await open();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(['collections','readings']);
+    const source=tx.objectStore('collections').get(id);
+    const old=tx.objectStore('readings').get([id,item.id]);
+    tx.onabort=()=>reject(tx.error);
+    tx.oncomplete=()=>{
+      if (!source.result?.items.some(i=>i.id===item.id && i.url===item.url) ||
+          old.result?.result.version!==version) reject(new Error('资料已更新或被删除，请返回后重新检查。'));
+      else resolve();
+    };
+  });
+}
+
+// Compare only the targeted results: unrelated note edits must not discard an AI response.
+export async function updateReadings(record, items, result=null) {
+  const db = await open(), id = record.collection.id;
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction(['collections','readings'],'readwrite');
+    const store = tx.objectStore('readings'), read = tx.objectStore('collections').get(id);
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(new Error(tx.error ? '本机写入失败，请检查可用空间后重试。' : '另一窗口已修改或删除资料，未覆盖。请返回后重新检查。'));
+    read.onsuccess = () => {
+      const urls = new Map(read.result?.items.map(i=>[i.id,i.url]));
+      if (items.some(i=>urls.get(i.id)!==i.url)) return tx.abort();
+      for (const item of items) {
+        const key = [id,item.id], old = store.get(key);
+        old.onsuccess = () => {
+          if (old.result?.result.version !== record.readings?.[item.id]?.version) return tx.abort();
+          if (result) store.put({collectionId:id,itemId:item.id,result},key);
+          else store.delete(key);
+        };
+      }
+    };
   });
 }
 
@@ -69,7 +120,8 @@ export async function saveBatch(records,{remove=false,snapshot}={}) {
   if (!remove) for (const record of records) backupOf(record);
   const db = await open();
   return new Promise((resolve,reject) => {
-    const tx = db.transaction('collections','readwrite');
+    const tx = db.transaction(['collections','readings'],'readwrite');
+    const readings = tx.objectStore('readings');
     const store = tx.objectStore('collections');
     const write = () => {
       for (const record of records) {
@@ -77,8 +129,20 @@ export async function saveBatch(records,{remove=false,snapshot}={}) {
         const read = store.get(id);
         read.onsuccess = () => {
           if ((read.result?.revision ?? 0) !== record.revision) return tx.abort();
+          const kept = new Map(remove ? [] : record.items.map(i=>[i.id,i.url]));
+          for (const item of read.result?.items || []) {
+            if (kept.get(item.id)!==item.url) readings.delete([id,item.id]);
+          }
           if (remove) store.delete(id);
-          else store.put({...record, revision:record.revision+1, key:nameKey(record.collection.name)});
+          else {
+            const {collection,items} = record;
+            store.put({collection,items, revision:record.revision+1, key:nameKey(collection.name)});
+            // Only a new collection may install results from an enhanced backup.
+            if (!read.result) for (const [itemId,result] of Object.entries(record.readings || {})) {
+              if (!kept.has(itemId)) return tx.abort();
+              readings.add({collectionId:id,itemId,result},[id,itemId]);
+            }
+          }
         };
       }
     };

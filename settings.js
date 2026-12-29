@@ -100,7 +100,7 @@ async function saveAIConfigs() {
 export const currentConfig = () => aiConfigs.find(c => c.id === currentConfigId);
 export const savedTemplates = { ...templates };
 
-function endpoint(config) {
+export function endpoint(config) {
   const base = (config.customUrl || PROVIDERS[config.provider]?.url || '').trim().replace(/\/+$/, '');
   if (!base) return '';
   if (base.endsWith('/chat/completions')) return base;

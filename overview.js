@@ -3,7 +3,24 @@ import { hostname, sameTab } from './analysis.js';
 
 export let tabs = [], groups = [], windows = [];
 let aliases = {}, filter = 'loose', duplicates = [];
-let visible = [], selected = new Set();
+let visible = [], currentWindow, selecting=false;
+const groupCounts = new Map();
+const selected = new Set(), expanded = new Set(), folded = new Set();
+const searchExpanded = new Set(), searchCollapsed = new Set(), searchFolded = new Set(), showAll = new Set();
+const searchText = ()=>$('search').value.trim().toLowerCase();
+const matches = (t,q)=>[t.title,t.url].some(s=>s?.toLowerCase().includes(q));
+function endSelection() {
+  selected.clear();
+  selecting=false;
+}
+function resetSearch() {
+  endSelection();
+  for (const set of [searchExpanded,searchCollapsed,searchFolded,showAll]) set.clear();
+}
+function redrawGroup(id) {
+  const node = $('list').querySelector('[data-node="'+id+'"]');
+  if (node) node.outerHTML=groupCard(groups.find(g=>g.id===id));
+}
 const colors = {grey:'#8992a4',blue:'#4681e8',red:'#e76762',yellow:'#eab433',green:'#25a379',
   pink:'#ec7dba',purple:'#9471ee',cyan:'#21b7bf',orange:'#f38c35'};
 export function windowName(id) {
@@ -14,7 +31,7 @@ export function windowName(id) {
 export function showOrganizedGroups() {
   $('search').value = '';
   filter = groups.length ? 'groups' : 'loose';
-  selected.clear();
+  resetSearch();
   render();
 }
 
@@ -34,97 +51,188 @@ function findDuplicates() {
 export async function scanTabs(initial = false) {
   $('btn-scan').disabled = true;
   try {
-    const [all, data] = await Promise.all([
-      chrome.windows.getAll({populate: true, windowTypes: ['normal']})
-        .then(ws => ws.flatMap(w => w.tabs || [])).catch(() => chrome.tabs.query({})),
-      chrome.tabGroups.query({})
+    const [all, data, here] = await Promise.all([
+      chrome.windows.getAll({populate:true,windowTypes:['normal']})
+        .then(ws=>ws.flatMap(w=>w.tabs||[])).catch(()=>chrome.tabs.query({})),
+      chrome.tabGroups.query({}), chrome.windows.getCurrent()
     ]);
+    const previous = new Map(groups.map(g=>[g.id,g]));
+    const oldActive = tabs.find(t=>t.active && t.windowId===here.id);
+    currentWindow = here.id;
     tabs = all;
-    windows = [...new Set(tabs.map(t => t.windowId))];
-    groups = data.map(g => ({...g, title: g.title || '未命名', tabs: tabs.filter(t => t.groupId === g.id)}))
-      .filter(g => g.tabs.length);
+    // Keep the existing numbering and AI scope order stable. Only the tree is current-window first.
+    windows = [...new Set(tabs.map(t=>t.windowId))];
+    const members = new Map();
+    for (const t of tabs) {
+      if (t.groupId===-1) continue;
+      if (!members.has(t.groupId)) members.set(t.groupId,[]);
+      members.get(t.groupId).push(t);
+    }
+    groups = data.filter(g=>members.has(g.id)).map(g=>({...g,rawTitle:g.title||'',title:g.title||'未命名',tabs:members.get(g.id)}));
+    groupCounts.clear();
+    for (const g of groups) groupCounts.set(g.windowId,(groupCounts.get(g.windowId)||0)+1);
+    const ids = new Set(groups.map(g=>g.id));
+    for (const set of [expanded,showAll,searchExpanded,searchCollapsed,selected]) {
+      for (const id of set) if (!ids.has(id)) set.delete(id);
+    }
+    for (const id of folded) if (!windows.includes(id)) folded.delete(id);
+    for (const g of groups) {
+      const old = previous.get(g.id);
+      if (selected.has(g.id) && (!old || old.rawTitle!==g.rawTitle || old.color!==g.color ||
+          old.tabs.length!==g.tabs.length || !old.tabs.every((t,i)=>sameTab(t,g.tabs[i])))) selected.delete(g.id);
+    }
+    const active = tabs.find(t=>t.active && t.windowId===here.id);
+    if (active && ids.has(active.groupId) && (initial || oldActive?.id!==active.id || oldActive?.groupId!==active.groupId)) {
+      expanded.add(active.groupId);
+    }
     duplicates = findDuplicates();
-    const loose = tabs.filter(t => t.groupId === -1 && hostname(t.url));
-    const internal = tabs.filter(t => !hostname(t.url)).length;
+    const loose = tabs.filter(t=>t.groupId===-1 && hostname(t.url));
+    const internal = tabs.filter(t=>!hostname(t.url)).length;
     $('total').textContent = tabs.length;
     $('stats').textContent = `${windows.length} 个窗口 · ${loose.length} 个未分组`;
     $('internal').textContent = internal ? `${internal} 个内部或非网页标签已排除在分析之外` : '';
     if (initial && !loose.length && groups.length) filter = 'groups';
-    selected.clear();
     render();
   } finally { $('btn-scan').disabled = false; }
 }
 
-export function tabRow(t, canClose = true) {
+function highlight(text, query) {
+  if (!query) return esc(text);
+  const at = text.toLowerCase().indexOf(query);
+  if (at<0) return esc(text);
+  return esc(text.slice(0,at))+'<mark>'+esc(text.slice(at,at+query.length))+'</mark>'+esc(text.slice(at+query.length));
+}
+
+export function tabRow(t, overview = true, query='', inGroup=false) {
+  const actions = overview && !(inGroup && selecting);
   const domain = hostname(t.url);
   const favicon = /^(https:\/\/|data:image\/)/i.test(t.favIconUrl) && t.favIconUrl ?
     `<img width="17" height="17" loading="lazy" alt="" referrerpolicy="no-referrer" src="${esc(t.favIconUrl)}">` : '';
-  const info = [t.pinned && '已固定', domain || '内部页面', windows.length > 1 && windowName(t.windowId)].filter(Boolean);
-  return `<div class="tab row">
-    <button class="jump row" data-jump="${t.id}" title="${esc(t.title || t.url)}">
+  const title = t.title || domain || t.url || '内部页面';
+  const current = overview && t.active && t.windowId===currentWindow;
+  const movable = actions && !t.pinned && groupCounts.get(t.windowId)>(t.groupId===-1?0:1);
+  const urlMatch = query && t.url?.toLowerCase().includes(query) && !title.toLowerCase().includes(query);
+  const info = [t.pinned && '已固定', urlMatch?t.url:domain||'内部页面',
+    windows.length>1 && !inGroup && windowName(t.windowId)].filter(Boolean).join(' · ');
+  return `<div class="tab row${current?' active-tab':''}">
+    <button class="jump row" data-jump="${t.id}" title="${esc(title)}" ${current?'aria-current="page"':''}>
       <span class="favicon">${favicon || icon('globe')}</span>
-      <span class="grow"><span class="truncate">${esc(t.title || domain || t.url)}</span><small class="truncate">${esc(info.join(' · '))}</small></span>
+      <span class="grow"><span class="${query?'matched-text':'truncate'}">${highlight(title,query)}</span>
+      <small class="${urlMatch?'matched-text':'truncate'}"><b class="current-tag">当前 · </b>${highlight(info,query)}</small></span>
     </button>
-    ${canClose && domain && !t.incognito ? `<button class="icon-btn" title="保存到资料集" data-save-page="${t.id}" aria-label="保存到资料集 ${esc(t.title)}">${icon('bookmark')}</button>` : ''}
-    ${canClose && !t.pinned ? `<button class="icon-btn close" data-close="${t.id}" aria-label="关闭标签 ${esc(t.title)}" title="关闭标签">${icon('x')}</button>` : ''}
+    ${movable?`<button class="icon-btn" title="移动到标签组" data-move="${t.id}" aria-label="移动到标签组 ${esc(title)}">${icon('move')}</button>`:''}
+    ${actions && domain && !t.incognito ? `<button class="icon-btn" title="保存到资料集" data-save-page="${t.id}" aria-label="保存到资料集 ${esc(title)}">${icon('bookmark')}</button>` : ''}
+    ${actions && !t.pinned ? `<button class="icon-btn close" data-close="${t.id}" aria-label="关闭标签 ${esc(title)}" title="关闭标签">${icon('x')}</button>` : ''}
   </div>`;
-}
-
-function expandable(items, limit, draw, label) {
-  const remainder = items.length - limit;
-  return items.slice(0, limit).map(draw).join('') + (remainder > 0
-    ? `<details class="more"><summary><span>展开其余 ${remainder} ${label}</span><span>收起</span></summary>${items.slice(limit).map(draw).join('')}</details>` : '');
 }
 
 function groupCard(g) {
-  return `<div class="box group">
-    <div class="row">
-      <input type="checkbox" data-group="${g.id}" aria-label="选择 ${esc(g.title)}" ${selected.has(g.id) ? 'checked' : ''}>
-      <span class="dot" style="background:${colors[g.color] || colors.grey}"></span>
-      <strong class="truncate" title="${esc(g.title)}">${esc(g.title)}</strong><small>${g.tabs.length}</small>
-      <button class="link push" data-save-groups="${g.id}">保存</button>
-      <button class="link" title="跨窗口迁移" data-export="${g.id}">导出</button>
+  const query = searchText();
+  const hits = query ? g.tabs.filter(t=>matches(t,query)) : [];
+  const open = query ? !searchCollapsed.has(g.id) && (hits.length || searchExpanded.has(g.id)) : expanded.has(g.id);
+  const onlyHits = hits.length>0 && !showAll.has(g.id);
+  const pages = onlyHits?hits:g.tabs;
+  const hint = !g.rawTitle ? `<small class="truncate">${esc(g.tabs[0].title || g.tabs[0].url)}</small>` : '';
+  const count = hits.length ? `命中 ${hits.length} / ${g.tabs.length}` : g.tabs.length+' 页';
+  const more = hits.length && hits.length<g.tabs.length;
+  return `<section class="tree-group" data-node="${g.id}">
+    <div class="row group-row">
+      ${selecting?`<input type="checkbox" data-group="${g.id}" aria-label="选择整组 ${esc(g.title)}" ${selected.has(g.id)?'checked':''}>`:''}
+      <button class="row group-title grow" data-expand-group="${g.id}" aria-expanded="${!!open}" aria-controls="pages-${g.id}" title="${esc(g.title)}">
+        ${icon('right')}<span class="dot" style="background:${colors[g.color]||colors.grey}"></span>
+        <span class="grow"><strong>${highlight(g.title,query)}</strong>${hint}</span><small>${count}</small>
+      </button>
+      ${selecting?'':`<button class="icon-btn" aria-label="管理整组 ${esc(g.title)}" title="管理整组" data-group-menu="${g.id}" popovertarget="group-menu">${icon('more')}</button>`}
     </div>
-    ${expandable(g.tabs, 3, t => tabRow(t), '个标签')}
-    <div class="row group-links">
-      <button class="link" data-ungroup="${g.id}">取消组合</button>
-      <button class="danger" data-delete="${g.id}">关闭整组</button>
-    </div>
-  </div>`;
-}
-
-function syncBatch() {
-  $('select-groups').checked = selected.size === visible.length;
-  $('select-groups').indeterminate = selected.size > 0 && selected.size < visible.length;
-  $('batch').hidden = !selected.size;
-  $('selection').textContent = selected.size ? '已选 ' + selected.size + ' 组' : '全选';
+    <div id="pages-${g.id}" class="group-pages" ${open?'':'hidden'}>
+      ${open?pages.map(t=>tabRow(t,true,query,true)).join(''):''}
+      ${open && more?`<button class="link reveal" data-reveal="${g.id}">${onlyHits?'查看组内其余 '+(g.tabs.length-hits.length)+' 页':'只看匹配网页'}</button>`:''}
+    </div></section>`;
 }
 
 export function selectedGroups() {
-  return groups.filter(g => selected.has(g.id));
+  return groups.filter(g=>selected.has(g.id));
+}
+
+function syncBatch() {
+  if (!selecting || !$('batch')) return;
+  const sync = (box,list)=>{
+    const count = list.filter(g=>selected.has(g.id)).length;
+    box.checked = !!count && count===list.length;
+    box.indeterminate = !!count && count<list.length;
+  };
+  sync($('select-groups'),visible);
+  for (const box of $('list').querySelectorAll('[data-pick-window]')) {
+    sync(box,visible.filter(g=>g.windowId===Number(box.dataset.pickWindow)));
+  }
+  for (const box of $('list').querySelectorAll('[data-group]')) box.checked = selected.has(Number(box.dataset.group));
+  const count = selectedGroups().reduce((n,g)=>n+g.tabs.length,0);
+  $('selection').textContent = `已选 ${selected.size} 组 · 共 ${count} 页`;
+  for (const b of $('batch').querySelectorAll('button:not([data-select-mode])')) b.disabled=!count;
 }
 
 function renderGroups() {
-  let html = `<div class="row batch-wrap"><label class="row"><input id="select-groups" type="checkbox"><span id="selection"></span></label>
-    <div id="batch" class="row push"><button class="link" data-save-groups="">保存</button><button class="link" data-export="">导出</button>
-    <button class="link" data-ungroup="">取消组合</button><button class="danger" data-delete="">关闭</button></div></div>`;
-  for (const id of windows) {
-    const list = visible.filter(g => g.windowId === id);
+  const query = searchText();
+  const hits = visible.reduce((n,g)=>n+g.tabs.filter(t=>matches(t,query)).length,0);
+  let html = `<div class="row between tree-tools">
+    ${selecting?`<label class="row"><input id="select-groups" type="checkbox">全选${query?'匹配的':''}整组</label>`:
+      `<small>${query?(hits?visible.length+' 组匹配 · '+hits+' 页命中':visible.length+' 个组名匹配'):visible.length+' 组 · '+visible.reduce((n,g)=>n+g.tabs.length,0)+' 页'}</small>`}
+    ${query?'<button class="link push" data-clear>清除搜索</button>':''}
+    ${selecting?'':`<button class="link" data-select-mode>${query?'选择整组':'选择组'}</button>`}</div>`;
+  const order = [currentWindow,...windows.filter(id=>id!==currentWindow)];
+  for (const id of order) {
+    const list = visible.filter(g=>g.windowId===id).sort((a,b)=>a.tabs[0].index-b.tabs[0].index);
     if (!list.length) continue;
-    html += `<details class="window" open><summary>${icon('window')} ${esc(windowName(id))} · ${list.length} 组</summary>
-      <button class="icon-btn" data-rename="${id}" title="编辑窗口别名" aria-label="编辑窗口别名">${icon('edit')}</button>
-      ${expandable(list, 3, groupCard, '个标签组')}</details>`;
+    html += `<div class="tree-window">
+      <div class="row window-row">
+        ${selecting?`<input type="checkbox" data-pick-window="${id}" aria-label="全选 ${esc(windowName(id))} 的整组">`:''}
+        <button class="row grow" data-fold="${id}" aria-expanded="${!(query?searchFolded:folded).has(id)}">
+          ${icon('right')}<span class="truncate">${esc(windowName(id))}</span>
+          ${id===currentWindow && windows.length>1?'<span class="here">当前</span>':''}<span>${list.length} 组</span>
+        </button>
+        ${selecting?'':`<button class="icon-btn" data-rename="${id}" title="编辑窗口别名" aria-label="编辑窗口别名">${icon('edit')}</button>`}
+      </div>
+      <div class="box tree-list" ${(query?searchFolded:folded).has(id)?'hidden':''}>${list.map(groupCard).join('')}</div>
+    </div>`;
   }
-  $('list').innerHTML = html;
+  if (selecting) html += `<div id="batch">
+    <div class="row between"><strong id="selection" role="status"></strong><button class="link" data-select-mode>取消选择</button></div>
+    ${query?'<small>整组操作包含未命中的网页</small>':''}
+    <div class="row"><button class="primary grow" data-save-groups="">保存到资料集</button><button class="secondary" data-export="">导出</button>
+    <button class="secondary" data-group-menu="" popovertarget="group-menu">更多</button></div></div>`;
+  $('list').innerHTML = html+'<div id="group-menu" popover aria-label="整组操作"></div>';
   syncBatch();
 }
 
+function fillMenu(button) {
+  const id = button.dataset.groupMenu;
+  const g = id && groups.find(g=>g.id===Number(id));
+  const menu = $('group-menu');
+  menu.innerHTML = `<small>${g?'整组 · '+g.tabs.length+' 页':$('selection').textContent}</small>
+    ${g?`<button data-edit-group="${id}">${icon('edit')}组名与颜色</button>
+      <button data-save-groups="${id}">${icon('bookmark')}保存到资料集</button>
+      <button data-export="${id}">${icon('export')}导出整组</button>`:''}
+    <button data-ungroup="${id}">${icon('ungroup')}取消组合，保留网页</button>
+    <button class="danger" data-delete="${id}">${icon('x')}关闭整组</button>`;
+  const rect = button.getBoundingClientRect();
+  const above = rect.top>innerHeight-rect.bottom;
+  menu.style.inset = above ? `auto var(--gap) ${innerHeight-rect.top+4}px auto` : `${rect.bottom+4}px var(--gap) auto auto`;
+  menu.style.maxHeight = Math.max(rect.top,innerHeight-rect.bottom)-12+'px';
+}
+
 function render() {
-  const query = $('search').value.trim().toLowerCase();
-  const matches = t => !query || [t.title, t.url].some(s => s?.toLowerCase().includes(query));
-  const loose = tabs.filter(t => t.groupId === -1 && hostname(t.url) && matches(t));
-  const grouped = groups.filter(g => matches(g) || g.tabs.some(matches));
-  const repeated = duplicates.filter(d => d.tabs.some(matches));
+  const query = searchText();
+  const match = t=>!query || matches(t,query);
+  const loose = tabs.filter(t => t.groupId === -1 && hostname(t.url) && match(t));
+  const grouped = groups.filter(g => match(g) || g.tabs.some(match));
+  const repeated = duplicates.filter(d => d.tabs.some(match));
+  $('panel-scan').classList.toggle('compact',filter!=='loose'||!!query);
+  $('quick-stats').textContent=`${tabs.length} 页 · ${windows.length} 个窗口`;
+  if (selecting) {
+    const found = new Set(grouped.map(g=>g.id));
+    for (const id of selected) if (!found.has(id)) selected.delete(id);
+    if (!grouped.length) endSelection();
+  }
   $('tab-count').textContent = loose.length;
   $('ws-count').textContent = grouped.length;
   $('dup-count').textContent = repeated.length;
@@ -139,14 +247,14 @@ function render() {
         filter === 'groups' && loose.length ? '<button class="link" data-view="ai">生成分组建议</button>' :
         '<p>打开新网页后，可点右上角刷新。</p>'}</div>`;
   } else if (filter === 'loose') {
-    $('list').innerHTML = '<div class="box tab-list">' + loose.map(t => tabRow(t)).join('') + '</div>';
+    $('list').innerHTML = '<div class="box tab-list">' + loose.map(t => tabRow(t,true,query)).join('') + '</div>';
   } else if (filter === 'groups') {
     renderGroups();
   } else {
     $('list').innerHTML = `<div class="row between"><p>忽略网址中的 # 片段</p>
       <button class="danger" data-deduplicate>清理重复项</button></div>` +
       repeated.map(d => `<div class="box group"><div class="row"><strong>×${d.tabs.length}</strong>
-        <span class="truncate" title="${esc(d.url)}">${esc(d.url)}</span></div>${d.tabs.map(t => tabRow(t)).join('')}</div>`).join('');
+        <span class="truncate" title="${esc(d.url)}">${esc(d.url)}</span></div>${d.tabs.map(t => tabRow(t,true,query)).join('')}</div>`).join('');
   }
 }
 
@@ -171,30 +279,6 @@ async function verify(pages) {
   const current = await Promise.all(pages.map(t => chrome.tabs.get(t.id)));
   if (!current.every((t, i) => sameTab(pages[i], t))) {
     throw new Error('标签已变化，请刷新后再操作。');
-  }
-}
-
-async function manageGroups(action, id) {
-  const chosen = groups.filter(g => id ? g.id === Number(id) : selected.has(g.id));
-  if (!chosen.length) return;
-  const pages = chosen.flatMap(g => g.tabs);
-  if (action === 'export') {
-    const data = chosen.map(g => ({name: g.title, color: g.color, urls: g.tabs.map(t => t.url), exportedAt: new Date().toISOString()}));
-    await navigator.clipboard.writeText(JSON.stringify(id ? data[0] : data, null, 2));
-    notify('已复制 ' + chosen.length + ' 个组，可切换窗口后点击「导入」');
-    return;
-  }
-  const ids = pages.map(t => t.id);
-  if (action === 'delete') {
-    if (!await ask('关闭 ' + pages.length + ' 个标签？',
-      '<p>将关闭以下组内的所有标签，请先保存工作。</p><div class="preview-list">' +
-      chosen.map(g => `<p>${esc(g.title)} · ${g.tabs.length} 个标签</p>`).join('') + '</div>', '关闭整组', true)) return;
-    await verify(pages);
-    await chrome.tabs.remove(ids);
-  } else {
-    await verify(pages);
-    await chrome.tabs.ungroup(ids);
-    notify('已取消组合，标签页仍然打开');
   }
 }
 
@@ -244,6 +328,7 @@ async function importGroups() {
   }
   notify(`已打开 ${opened}/${total} 个网页，已建组 ${created}/${data.length}`, opened !== total || created !== data.length);
   filter = 'groups';
+  resetSearch();
   $('search').value = '';
 }
 
@@ -253,7 +338,7 @@ export async function initOverview(refresh) {
     if (e.target.matches?.('.favicon img')) e.target.parentElement.innerHTML = icon('globe');
   }, true);
   $('search').oninput = () => {
-    selected.clear();
+    resetSearch();
     render();
     if (!visible.length && $('search').value.trim()) {
       const alt = Number($('tab-count').textContent) ? 'loose' : Number($('ws-count').textContent) ? 'groups' : null;
@@ -262,7 +347,7 @@ export async function initOverview(refresh) {
   };
   $('filters').onclick = e => {
     const button = e.target.closest('[data-list]');
-    if (button) { filter = button.dataset.list; selected.clear(); render(); }
+    if (button) { filter = button.dataset.list; endSelection(); render(); }
   };
   $('btn-import').onclick = async () => {
     $('btn-import').disabled = true;
@@ -275,23 +360,77 @@ export async function initOverview(refresh) {
     }
   };
   $('list').onchange = e => {
+    if (!selecting) return;
     const box = e.target;
-    if (box.id === 'select-groups') {
-      selected = new Set(box.checked ? visible.map(g => g.id) : []);
-      document.querySelectorAll('[data-group]').forEach(el => { el.checked = box.checked; });
-    } else if (box.hasAttribute('data-group')) {
-      const id = Number(box.dataset.group);
-      if (box.checked) selected.add(id);
-      else selected.delete(id);
-    } else return;
+    let scope;
+    if (box.id==='select-groups') scope=visible;
+    else if (box.dataset.pickWindow) scope=visible.filter(g=>g.windowId===Number(box.dataset.pickWindow));
+    else if (box.dataset.group) scope=visible.filter(g=>g.id===Number(box.dataset.group));
+    else return;
+    for (const g of scope) {
+      if (box.checked) selected.add(g.id);
+      else selected.delete(g.id);
+    }
     syncBatch();
   };
+
+  chrome.tabs.onActivated.addListener(({tabId,windowId})=>{
+    const active = tabs.find(t=>t.id===tabId);
+    if (!active) return;
+    for (const t of tabs) if (t.windowId===windowId) t.active=t.id===tabId;
+    if (windowId!==currentWindow) return;
+    const id=active.groupId;
+    if (id!==-1 && !expanded.has(id)) {
+      expanded.add(id);
+      if (filter==='groups' && !searchText()) redrawGroup(id);
+    }
+    for (const b of $('list').querySelectorAll('[data-jump]')) {
+      const current = Number(b.dataset.jump)===tabId;
+      b.closest('.tab').classList.toggle('active-tab',current);
+      if (current) b.setAttribute('aria-current','page');
+      else b.removeAttribute('aria-current');
+    }
+  });
+
   $('list').onclick = async e => {
     const button = e.target.closest('button');
     if (!button) return;
     const d = button.dataset;
+    if ('groupMenu' in d) return fillMenu(button);
+    if (button.closest('#group-menu')) $('group-menu').hidePopover();
     if ('clear' in d) { $('search').value = ''; $('search').oninput(); return; }
     if ('view' in d || 'jump' in d) return;
+    if ('selectMode' in d) {
+      selecting=!selecting;
+      selected.clear();
+      renderGroups();
+      (selecting?$('select-groups'):$('list').querySelector('[data-select-mode]')).focus({preventScroll:true});
+      return;
+    }
+    if (d.fold) {
+      const id = Number(d.fold);
+      const closed = searchText()?searchFolded:folded;
+      if (closed.has(id)) closed.delete(id); else closed.add(id);
+      button.setAttribute('aria-expanded',!closed.has(id));
+      button.closest('.tree-window').querySelector('.tree-list').hidden=closed.has(id);
+      return;
+    }
+    if (d.expandGroup || d.reveal) {
+      const id = Number(d.expandGroup||d.reveal);
+      if (d.reveal) {
+        if (showAll.has(id)) showAll.delete(id); else showAll.add(id);
+      } else {
+        const open = button.getAttribute('aria-expanded')==='true';
+        if (searchText()) {
+          (open?searchCollapsed:searchExpanded).add(id);
+          (open?searchExpanded:searchCollapsed).delete(id);
+        } else if (open) expanded.delete(id);
+        else expanded.add(id);
+      }
+      redrawGroup(id);
+      $('list').querySelector('[data-expand-group="'+id+'"]').focus({preventScroll:true});
+      return;
+    }
     try {
       if (d.rename) {
         const form = await ask('窗口别名', `<input name="alias" value="${esc(aliases[d.rename])}" placeholder="留空恢复默认名称">`, '保存');
@@ -304,11 +443,22 @@ export async function initOverview(refresh) {
         await verify([tab]);
         await chrome.tabs.remove(tab.id);
       } else if ('deduplicate' in d) await removeDuplicates();
-      else {
+      else if (d.editGroup) {
+        const {editGroup} = await import('./group-actions.js');
+        if (!await editGroup(groups.find(g=>g.id===Number(d.editGroup)),colors)) return;
+      } else if (d.move) {
+        const {moveTab} = await import('./group-actions.js');
+        const id = await moveTab(tabs.find(t=>t.id===Number(d.move)),groups);
+        if (id==null) return;
+        expanded.add(id);
+      } else {
         const action = ['export','ungroup','delete'].find(key => key in d);
         if (!action) return;
-        await manageGroups(action, d[action]);
-        if (action === 'export') return;
+        const id = d[action];
+        const chosen = id?groups.filter(g=>g.id===Number(id)):selectedGroups();
+        const {manageGroups} = await import('./group-actions.js');
+        if (!await manageGroups(action,chosen,!!id,windowName)) return;
+        endSelection();
       }
       await refresh();
     } catch (err) { notify(err.message, true); }

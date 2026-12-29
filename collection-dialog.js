@@ -1,5 +1,6 @@
 import { $, escapeHtml as esc, notify } from './ui.js';
-import { backupOf, markdown, researchOf, serialize, webURL } from './skills/tabstitch/scripts/format.mjs';
+import { enhancedBackup, readingMarkdown } from './reading-data.js';
+import { backupOf, md, markdown, researchOf, serialize, webURL } from './skills/tabstitch/scripts/format.mjs';
 
 export const checked = value => value ? 'checked' : '';
 export const button = (action, text, style='link') =>
@@ -109,7 +110,7 @@ export function exportDialog(record, selected) {
     <p>${esc(c.name)} · ${suffix} ${items.length} / ${record.items.length} 页</p>
     <select aria-label="导出格式" id="lib-format">
     ${canShare ? '<option value="research">导出给 AI · 研究文件</option><option value="markdown">Markdown 清单</option>' : ''}
-    ${selected ? '' : '<option value="backup">JSON 备份 · 完整资料集</option>'}</select>
+    ${selected ? '' : '<option value="backup">普通 JSON 备份 · 不含 AI</option><option value="enhanced">增强 JSON 备份 · 含 AI 结果</option>'}</select>
     <div id="lib-share" class="stack">
       <p>默认提供标题、主机名和稳定编号，可关联多次导出。未附网址时只能初步分类。检查标题与敏感参数后再分享。</p>
       <div class="row wrap">${input('share-name','资料集名称')}${input('share-goal','研究目标')}</div>
@@ -123,8 +124,9 @@ export function exportDialog(record, selected) {
           <details><summary>核对原文</summary><small>${esc(item.url)}</small><p>${esc(item.note)}</p></details>
         </div>`).join('')}</div>
     </div>
-    <div id="lib-md">${input('md-notes','包含备注')}<p>包含名称、目标和完整网址。</p></div>
+    <div id="lib-md">${input('md-notes','包含备注')}${input('md-ai','包含 AI 摘要、要点与关键词（不含引文）')}<p>包含名称、目标和完整网址。</p></div>
     <p id="lib-backup" class="error">包含全部网址、备注和研究目标，请妥善保管，不要将备份交给 AI。</p>
+    <p id="lib-enhanced">包含全部资料、AI 结果与已保存的短引文，可能涉及隐私。请妥善保管。仅 v3.6.0 及以上可恢复。</p>
     <p id="lib-export-count" role="status"></p>
     <details><summary>查看实际导出内容</summary><textarea readonly aria-label="导出预览" id="lib-output" rows="8"></textarea></details>`,
     '下载', () => {
@@ -145,7 +147,8 @@ export function exportDialog(record, selected) {
     const mode = $('lib-format').value;
     $('lib-share').hidden = mode !== 'research';
     $('lib-md').hidden = mode !== 'markdown';
-    $('lib-backup').hidden = mode !== 'backup';
+    $('lib-backup').hidden = !['backup','enhanced'].includes(mode);
+    $('lib-enhanced').hidden = mode !== 'enhanced';
     const include = new Set(), urls = new Set(), notes = new Set();
     items.forEach((it,i) => {
       const yes = $('include-'+i).checked;
@@ -158,9 +161,13 @@ export function exportDialog(record, selected) {
     });
     $('lib-export-count').textContent = mode === 'research'
       ? `选中 ${include.size} 页 · ${urls.size} 条完整网址 · ${notes.size} 条备注` : '';
-    $('lib-ok').textContent = {research:'下载研究文件',markdown:'下载清单',backup:'下载备份'}[mode];
+    $('lib-ok').textContent = {research:'下载研究文件',markdown:'下载清单',backup:'下载备份',enhanced:'下载增强备份'}[mode];
     try {
-      payload = mode === 'markdown' ? markdown({collection:c,items},$('md-notes').checked)
+      const notesOn=$('md-notes').checked;
+      payload = mode === 'enhanced' ? serialize(enhancedBackup(record))
+        : mode === 'markdown' && $('md-ai').checked
+          ? ['# '+md(c.name),'',...(c.goal?[md(c.goal),'']:[]),...items.map(i=>readingMarkdown(i,record.readings?.[i.id],notesOn)),''].join('\n')
+        : mode === 'markdown' ? markdown({collection:c,items},notesOn)
         : serialize(mode === 'backup' ? backupOf(record) : researchOf(record,{
           name:$('share-name').checked,goal:$('share-goal').checked,include,urls,notes,
           scope:!selected && include.size === items.length ? 'full':'selection'}));

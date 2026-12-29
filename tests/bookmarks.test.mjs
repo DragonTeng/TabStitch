@@ -15,10 +15,10 @@ const all=i=>new Set(i.pages.map(p=>p.i));
 const importAll=(i,options={},records=[])=>planImport(i,records,all(i),options);
 const names=p=>p.targets.map(t=>t.name);
 
-test('仅申请可选 bookmarks，保留原有标签整理权限',()=>{
+test('书签与正文权限均按需申请，保留原有标签整理权限',()=>{
   const m=JSON.parse(readFileSync('manifest.json','utf8'));
-  assert.deepEqual(m.optional_permissions,['bookmarks']);
-  assert(!m.permissions.includes('bookmarks'));
+  assert.deepEqual(m.optional_permissions,['bookmarks','scripting']);
+  assert(!m.permissions.some(p=>['bookmarks','scripting'].includes(p)));
   assert(m.permissions.includes('tabs')&&m.permissions.includes('tabGroups'));
 });
 test('文件夹仅保存直接链接，保留父目录链接、忽略空目录，允许完整路径',()=>{

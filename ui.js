@@ -3,6 +3,10 @@ export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,
   char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 const shapes = {
+  move: 'M13 5h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6M3 12h13m-5-5 5 5-5 5',
+  more: 'M5 12h.1M12 12h.1M19 12h.1',
+  export: 'M12 15V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+  ungroup: 'M3 4h7v7H3zM14 13h7v7h-7zM15 4h5v5M4 15v5h5',
   library: 'M3 4h4v16H3zM10 4h3v16h-3zM15 5l4-1 3 15-4 1z',
   bookmark: 'M5 4q0-1 1-1h12q1 0 1 1v17l-7-5-7 5zM9 9h6m-3-3v6',
   back: 'M10 5l-7 7 7 7M3 12h18',

@@ -35,7 +35,7 @@ const html=`<!DOCTYPE NETSCAPE-Bookmark-file-1>
 </DL><p>
 <img src="https://resource.test/pixel"><script>window.badImport=true</script>`;
 const manifest=JSON.parse(readFileSync(join(root,'manifest.json'),'utf8'));
-assert.deepEqual(manifest.optional_permissions,['bookmarks']);
+assert.deepEqual(manifest.optional_permissions,['bookmarks','scripting']);
 assert(!manifest.permissions.includes('bookmarks'));
 
 async function exercise(dir,scenario) {
@@ -200,15 +200,15 @@ await exercise(root,'file');
 // Only test copies receive this permission, never the packaged extension.
 const fixture=join(output,'granted');
 const files=['icon.png','sidepanel.js','sidepanel.html','sidepanel.css','ui.js','overview.js','background.js',
-  'analysis.js','settings.js','incremental.js','undo.js','collection-store.js','collection-dialog.js','collection-open.js',
-  'collections.js','collections.css','bookmarks.js','bookmark-import.js','skills/tabstitch/scripts/format.mjs'];
+  'analysis.js','settings.js','incremental.js','undo.js','group-actions.js','collection-store.js','collection-dialog.js','collection-open.js',
+  'collections.js','collections.css','bookmarks.js','bookmark-import.js','reading-data.js','skills/tabstitch/scripts/format.mjs'];
 for(const file of files) {
   const dest=join(fixture,file);
   mkdirSync(dirname(dest),{recursive:true});
   copyFileSync(join(root,file),dest);
 }
 manifest.permissions.push('bookmarks');
-delete manifest.optional_permissions;
+manifest.optional_permissions=['scripting'];
 writeFileSync(join(fixture,'manifest.json'),JSON.stringify(manifest));
 await exercise(fixture,'browser');
 console.log('PASS',channel);
