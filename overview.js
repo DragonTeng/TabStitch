@@ -65,6 +65,7 @@ export function tabRow(t, canClose = true) {
       <span class="favicon">${favicon || icon('globe')}</span>
       <span class="grow"><span class="truncate">${esc(t.title || domain || t.url)}</span><small class="truncate">${esc(info.join(' · '))}</small></span>
     </button>
+    ${canClose && domain && !t.incognito ? `<button class="icon-btn" title="保存到资料集" data-save-page="${t.id}" aria-label="保存到资料集 ${esc(t.title)}">${icon('bookmark')}</button>` : ''}
     ${canClose && !t.pinned ? `<button class="icon-btn close" data-close="${t.id}" aria-label="关闭标签 ${esc(t.title)}" title="关闭标签">${icon('x')}</button>` : ''}
   </div>`;
 }
@@ -81,7 +82,8 @@ function groupCard(g) {
       <input type="checkbox" data-group="${g.id}" aria-label="选择 ${esc(g.title)}" ${selected.has(g.id) ? 'checked' : ''}>
       <span class="dot" style="background:${colors[g.color] || colors.grey}"></span>
       <strong class="truncate" title="${esc(g.title)}">${esc(g.title)}</strong><small>${g.tabs.length}</small>
-      <button class="link push" data-export="${g.id}">导出</button>
+      <button class="link push" data-save-groups="${g.id}">保存</button>
+      <button class="link" title="跨窗口迁移" data-export="${g.id}">导出</button>
     </div>
     ${expandable(g.tabs, 3, t => tabRow(t), '个标签')}
     <div class="row group-links">
@@ -98,9 +100,13 @@ function syncBatch() {
   $('selection').textContent = selected.size ? '已选 ' + selected.size + ' 组' : '全选';
 }
 
+export function selectedGroups() {
+  return groups.filter(g => selected.has(g.id));
+}
+
 function renderGroups() {
   let html = `<div class="row batch-wrap"><label class="row"><input id="select-groups" type="checkbox"><span id="selection"></span></label>
-    <div id="batch" class="row push"><button class="link" data-export="">导出</button>
+    <div id="batch" class="row push"><button class="link" data-save-groups="">保存</button><button class="link" data-export="">导出</button>
     <button class="link" data-ungroup="">取消组合</button><button class="danger" data-delete="">关闭</button></div></div>`;
   for (const id of windows) {
     const list = visible.filter(g => g.windowId === id);
@@ -196,6 +202,8 @@ function parseImport(text) {
   let data;
   try { data = JSON.parse(text); }
   catch { data = {urls: text.split(/\r?\n/).map(s => s.trim())}; }
+  if (data?.format === 'tabstitch.collection') throw new Error(data.purpose === 'backup'
+    ? '请在「资料集 → 从备份恢复」中选择备份文件。' : '研究文件不用于打开标签或恢复备份。');
   return (Array.isArray(data) ? data : [data]).filter(g => Array.isArray(g?.urls))
     .map(g => ({...g, urls: g.urls.filter(u => typeof u === 'string' && hostname(u))}))
     .filter(g => g.urls.length);

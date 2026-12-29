@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TabStitch · 标签管理</title>
   <link rel="stylesheet" href="sidepanel.css">
+  <link rel="stylesheet" href="collections.css">
   <script type="module" src="sidepanel.js"></script>
 </head>
 <body>
@@ -20,6 +21,7 @@
       <button id="step1" data-view="scan" aria-current="page" data-icon="tabs">标签总览</button>
       <button id="step2" data-view="ai" data-icon="spark">AI 分析</button>
       <button id="step3" data-view="actions" data-icon="checklist">建议<span id="pending" hidden></span></button>
+      <button id="step4" data-view="library" data-icon="library">资料集</button>
     </nav>
   </header>
 
@@ -29,7 +31,10 @@
       <div class="hero">
         <h1><b id="total">–</b> 个标签页</h1>
         <p id="stats">正在读取浏览器窗口…</p>
-        <button class="primary" data-view="ai" data-icon="spark">AI 整理<span data-icon="right"></span></button>
+        <div class="row hero-tools">
+          <button class="primary" data-view="ai" data-icon="spark">AI 整理<span data-icon="right"></span></button>
+          <button class="secondary" id="save-window" data-icon="bookmark">保存网页</button>
+        </div>
         <svg class="art" viewBox="0 0 162 138" fill="none" aria-hidden="true">
           <defs>
             <linearGradient id="paper" x2=".8" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#f2efff"/></linearGradient>
@@ -119,7 +124,10 @@
         <button id="btn-execute-all" class="primary push"></button>
       </div>
     </section>
+    <section id="panel-library" hidden></section>
   </main>
+  <input type="file" accept=".json,application/json" id="backup-picker" hidden>
+  <dialog id="library-dialog" aria-labelledby="library-title"></dialog>
 
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="row"><h1 id="settings-title">AI 设置</h1><button class="icon-btn push" aria-label="关闭设置" data-dismiss data-icon="x"></button></div>

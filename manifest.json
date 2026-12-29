@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "TabStitch",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "AI-powered tab management extension. Organize tabs into groups, detect duplicates, and migrate tab groups across workspaces. | AI 驱动的标签管理扩展，自动分组、重复检测、跨工作区迁移。",
   "permissions": ["tabs", "tabGroups", "activeTab", "storage", "sidePanel", "clipboardRead", "clipboardWrite"],
+  "optional_permissions": ["bookmarks"],
   "host_permissions": [
     "https://api.deepseek.com/*",
     "https://api.moonshot.cn/*",

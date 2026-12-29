@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 706" width="1152" height="706" font-family="Segoe UI, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>TabStitch · 资料集侧栏 · 静态评审稿</title>
+<rect x="0" y="0" width="1152" height="706" rx="0" fill="#edeff8" stroke="none"/>
+<text x="26" y="41" font-size="23" fill="#222438" font-weight="700" text-anchor="start">TabStitch   /   资料集 v3.5.0</text>
+<text x="1126" y="40" font-size="14" fill="#616982" font-weight="500" text-anchor="end">侧栏交互设计    ·    待评审</text>
+<g transform="translate(24 65)">
+<text x="2" y="18" font-size="15" fill="#6345d7" font-weight="600" text-anchor="start">01    找回上次的项目</text>
+<rect x="0" y="34" width="355" height="580" rx="16" fill="#f7f8fc" stroke="#e2e4ef"/>
+<rect x="1" y="35" width="353" height="91" rx="16" fill="#fff" stroke="none"/>
+<rect x="1" y="82" width="353" height="44" rx="0" fill="#fff" stroke="none"/>
+<rect x="17" y="51" width="26" height="26" rx="8" fill="#6849df" stroke="none"/>
+<text x="30" y="70" font-size="18" fill="#fff" font-weight="700" text-anchor="middle">T</text>
+<text x="52" y="71" font-size="19" fill="#222438" font-weight="700" text-anchor="start">TabStitch</text>
+<text x="335" y="69" font-size="13" fill="#616982" font-weight="500" text-anchor="end">刷新   设置</text>
+<text x="50" y="110" font-size="14" fill="#616982" font-weight="500" text-anchor="middle">标签总览</text>
+<text x="135" y="110" font-size="14" fill="#616982" font-weight="500" text-anchor="middle">AI 分析</text>
+<text x="220" y="110" font-size="14" fill="#616982" font-weight="500" text-anchor="middle">建议</text>
+<text x="305" y="110" font-size="14" fill="#6345d7" font-weight="650" text-anchor="middle">资料集</text>
+<rect x="274" y="123" width="63" height="3" rx="1" fill="#6849df" stroke="none"/>
+<text x="17" y="165" font-size="19" fill="#222438" font-weight="700" text-anchor="start">我的资料集</text>
+<rect x="236" y="140" width="101" height="37" rx="9" fill="#6849df" stroke="#6849df"/>
+<text x="286.5" y="164" font-size="14" fill="#fff" font-weight="600" text-anchor="middle">＋ 新建</text>
+<rect x="17" y="190" width="320" height="40" rx="10" fill="#fff" stroke="#e2e4ef"/>
+<text x="30" y="216" font-size="14" fill="#616982" font-weight="400" text-anchor="start">搜索资料集、网页或备注</text>
+<text x="18" y="261" font-size="13" fill="#616982" font-weight="600" text-anchor="start">最近修改</text>
+<text x="336" y="261" font-size="12" fill="#616982" font-weight="400" text-anchor="end">3 个资料集</text>
+<rect x="17" y="275" width="320" height="81" rx="11" fill="#fff" stroke="#e2e4ef"/>
+<rect x="30" y="291" width="9" height="9" rx="3" fill="#6849df" stroke="none"/>
+<text x="47" y="302" font-size="15" fill="#222438" font-weight="600" text-anchor="start">离线笔记选型</text>
+<text x="322" y="301" font-size="12" fill="#616982" font-weight="400" text-anchor="end">3 页  ·  今天更新</text>
+<text x="30" y="332" font-size="13" fill="#616982" font-weight="400" text-anchor="start">断网能否编辑？恢复联网后如何处理冲突？</text>
+<rect x="17" y="367" width="320" height="81" rx="11" fill="#fff" stroke="#e2e4ef"/>
+<rect x="30" y="383" width="9" height="9" rx="3" fill="#219776" stroke="none"/>
+<text x="47" y="394" font-size="15" fill="#222438" font-weight="600" text-anchor="start">浏览器插件调研</text>
+<text x="322" y="393" font-size="12" fill="#616982" font-weight="400" text-anchor="end">12 页  ·  昨天更新</text>
+<text x="30" y="424" font-size="13" fill="#616982" font-weight="400" text-anchor="start">对比书签管理和标签整理的交互。</text>
+<rect x="17" y="459" width="320" height="81" rx="11" fill="#fff" stroke="#e2e4ef"/>
+<rect x="30" y="475" width="9" height="9" rx="3" fill="#d68f1c" stroke="none"/>
+<text x="47" y="486" font-size="15" fill="#222438" font-weight="600" text-anchor="start">技术阅读清单</text>
+<text x="322" y="485" font-size="12" fill="#616982" font-weight="400" text-anchor="end">8 页  ·  上周更新</text>
+<text x="30" y="516" font-size="13" fill="#616982" font-weight="400" text-anchor="start">整理需要复现的例子。</text>
+<text x="18" y="584" font-size="13" fill="#616982" font-weight="400" text-anchor="start">仅保存在本机</text>
+<text x="335" y="584" font-size="13" fill="#6345d7" font-weight="600" text-anchor="end">从备份恢复</text>
+</g>
+<g transform="translate(398 65)">
+<text x="2" y="18" font-size="15" fill="#6345d7" font-weight="600" text-anchor="start">02    检查本次新增</text>
+<rect x="0" y="34" width="355" height="580" rx="16" fill="#f7f8fc" stroke="#e2e4ef"/>
+<rect x="1" y="35" width="353" height="578" rx="15" fill="#fff" stroke="none"/>
+<text x="18" y="73" font-size="20" fill="#222438" font-weight="700" text-anchor="start">保存到资料集</text>
+<text x="332" y="74" font-size="23" fill="#616982" font-weight="500" text-anchor="end">×</text>
+<rect x="0" y="91" width="354" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<text x="18" y="121" font-size="13" fill="#616982" font-weight="400" text-anchor="start">追加至</text>
+<rect x="18" y="133" width="319" height="41" rx="9" fill="#f7f8fc" stroke="#e2e4ef"/>
+<text x="31" y="159" font-size="15" fill="#222438" font-weight="600" text-anchor="start">离线笔记选型</text>
+<text x="320" y="159" font-size="13" fill="#6345d7" font-weight="600" text-anchor="end">更换</text>
+<rect x="18" y="191" width="319" height="60" rx="9" fill="#f1eeff" stroke="none"/>
+<text x="31" y="216" font-size="15" fill="#6345d7" font-weight="600" text-anchor="start">已选 5 页，预计新增 2 页</text>
+<text x="31" y="238" font-size="13" fill="#616982" font-weight="400" text-anchor="start">将保留已有标题和手写备注。</text>
+<rect x="21" y="267" width="16" height="16" rx="4" fill="#6849df" stroke="#6849df"/>
+<path d="M24 275l3 3 7-7" stroke="white" stroke-width="2" fill="none"/>
+<text x="47" y="281" font-size="14" fill="#222438" font-weight="400" text-anchor="start">离线编辑指南</text>
+<rect x="257" y="263" width="77" height="24" rx="7" fill="#ddf5ed" stroke="none"/>
+<text x="295.5" y="280" font-size="12" fill="#10725a" font-weight="600" text-anchor="middle">新增</text>
+<rect x="18" y="294" width="318" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<rect x="21" y="310" width="16" height="16" rx="4" fill="#6849df" stroke="#6849df"/>
+<path d="M24 318l3 3 7-7" stroke="white" stroke-width="2" fill="none"/>
+<text x="47" y="324" font-size="14" fill="#222438" font-weight="400" text-anchor="start">同步与冲突</text>
+<rect x="257" y="306" width="77" height="24" rx="7" fill="#ddf5ed" stroke="none"/>
+<text x="295.5" y="323" font-size="12" fill="#10725a" font-weight="600" text-anchor="middle">新增</text>
+<rect x="18" y="337" width="318" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<rect x="23" y="360" width="11" height="2" rx="1" fill="#adb2c4" stroke="none"/>
+<text x="47" y="367" font-size="14" fill="#616982" font-weight="400" text-anchor="start">团队讨论</text>
+<rect x="257" y="349" width="77" height="24" rx="7" fill="#f7f8fc" stroke="none"/>
+<text x="295.5" y="366" font-size="12" fill="#616982" font-weight="600" text-anchor="middle">已有</text>
+<rect x="18" y="380" width="318" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<rect x="23" y="403" width="11" height="2" rx="1" fill="#adb2c4" stroke="none"/>
+<text x="47" y="410" font-size="14" fill="#616982" font-weight="400" text-anchor="start">离线编辑指南</text>
+<rect x="257" y="392" width="77" height="24" rx="7" fill="#f7f8fc" stroke="none"/>
+<text x="295.5" y="409" font-size="12" fill="#616982" font-weight="600" text-anchor="middle">本批重复</text>
+<rect x="18" y="423" width="318" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<rect x="23" y="446" width="11" height="2" rx="1" fill="#adb2c4" stroke="none"/>
+<text x="47" y="453" font-size="14" fill="#616982" font-weight="400" text-anchor="start">扩展管理页</text>
+<rect x="257" y="435" width="77" height="24" rx="7" fill="#f7f8fc" stroke="none"/>
+<text x="295.5" y="452" font-size="12" fill="#616982" font-weight="600" text-anchor="middle">内部页</text>
+<rect x="18" y="466" width="318" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<text x="18" y="506" font-size="13" fill="#616982" font-weight="400" text-anchor="start">完整网址将保存在本机，原标签保持打开。</text>
+<rect x="18" y="552" width="94" height="37" rx="9" fill="#fff" stroke="#e2e4ef"/>
+<text x="65" y="576" font-size="14" fill="#6345d7" font-weight="600" text-anchor="middle">取消</text>
+<rect x="123" y="552" width="214" height="37" rx="9" fill="#6849df" stroke="#6849df"/>
+<text x="230" y="576" font-size="14" fill="#fff" font-weight="600" text-anchor="middle">添加 2 页</text>
+</g>
+<g transform="translate(772 65)">
+<text x="2" y="18" font-size="15" fill="#6345d7" font-weight="600" text-anchor="start">03    决定分享范围</text>
+<rect x="0" y="34" width="355" height="580" rx="16" fill="#f7f8fc" stroke="#e2e4ef"/>
+<rect x="1" y="35" width="353" height="578" rx="15" fill="#fff" stroke="none"/>
+<text x="18" y="73" font-size="20" fill="#222438" font-weight="700" text-anchor="start">导出给 AI</text>
+<text x="332" y="74" font-size="23" fill="#616982" font-weight="500" text-anchor="end">×</text>
+<rect x="0" y="91" width="354" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<text x="18" y="123" font-size="16" fill="#222438" font-weight="600" text-anchor="start">离线笔记选型</text>
+<text x="334" y="122" font-size="13" fill="#616982" font-weight="500" text-anchor="end">选中 2 / 3 页</text>
+<text x="18" y="151" font-size="13" fill="#616982" font-weight="400" text-anchor="start">默认只分享标题和主机名，以及必要标识。</text>
+<rect x="19" y="175" width="16" height="16" rx="4" fill="#fff" stroke="#bfc3d5"/>
+<text x="42" y="189" font-size="13" fill="#222438" font-weight="400" text-anchor="start">资料集名称</text>
+<rect x="130" y="175" width="16" height="16" rx="4" fill="#6849df" stroke="#6849df"/>
+<path d="M133 183l3 3 7-7" stroke="white" stroke-width="2" fill="none"/>
+<text x="153" y="189" font-size="13" fill="#222438" font-weight="400" text-anchor="start">研究目标</text>
+<rect x="241" y="175" width="16" height="16" rx="4" fill="#fff" stroke="#bfc3d5"/>
+<text x="264" y="189" font-size="13" fill="#222438" font-weight="400" text-anchor="start">个人备注</text>
+<rect x="18" y="211" width="318" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<text x="18" y="239" font-size="14" fill="#222438" font-weight="600" text-anchor="start">逐页选择是否包含完整网址</text>
+<rect x="18" y="253" width="319" height="69" rx="9" fill="#f7f8fc" stroke="#e2e4ef"/>
+<rect x="30" y="268" width="16" height="16" rx="4" fill="#6849df" stroke="#6849df"/>
+<path d="M33 276l3 3 7-7" stroke="white" stroke-width="2" fill="none"/>
+<text x="56" y="281" font-size="14" fill="#222438" font-weight="600" text-anchor="start">离线编辑指南</text>
+<text x="56" y="304" font-size="13" fill="#616982" font-weight="400" text-anchor="start">docs.example.org</text>
+<rect x="247" y="265" width="78" height="24" rx="7" fill="#f1eeff" stroke="none"/>
+<text x="286" y="282" font-size="12" fill="#6345d7" font-weight="600" text-anchor="middle">完整网址</text>
+<rect x="18" y="332" width="319" height="69" rx="9" fill="#f7f8fc" stroke="#e2e4ef"/>
+<rect x="30" y="347" width="16" height="16" rx="4" fill="#fff" stroke="#bfc3d5"/>
+<text x="56" y="360" font-size="14" fill="#222438" font-weight="600" text-anchor="start">同步与冲突</text>
+<text x="56" y="383" font-size="13" fill="#616982" font-weight="400" text-anchor="start">sync.example.org</text>
+<rect x="211" y="344" width="114" height="24" rx="7" fill="#fff" stroke="none"/>
+<text x="268" y="361" font-size="12" fill="#616982" font-weight="600" text-anchor="middle">仅标题和主机名</text>
+<rect x="18" y="423" width="319" height="65" rx="9" fill="#fff4df" stroke="none"/>
+<text x="30" y="448" font-size="13" fill="#955409" font-weight="600" text-anchor="start">1 条含完整链接，1 条只能初步分类。</text>
+<text x="30" y="471" font-size="13" fill="#955409" font-weight="400" text-anchor="start">下载后由你决定是否交给 Agent。</text>
+<text x="18" y="519" font-size="14" fill="#6345d7" font-weight="600" text-anchor="start">查看实际 JSON  ›</text>
+<text x="336" y="519" font-size="13" fill="#616982" font-weight="400" text-anchor="end">0 条备注</text>
+<rect x="18" y="552" width="94" height="37" rx="9" fill="#fff" stroke="#e2e4ef"/>
+<text x="65" y="576" font-size="14" fill="#6345d7" font-weight="600" text-anchor="middle">取消</text>
+<rect x="123" y="552" width="214" height="37" rx="9" fill="#6849df" stroke="#6849df"/>
+<text x="230" y="576" font-size="14" fill="#fff" font-weight="600" text-anchor="middle">下载研究文件</text>
+</g>
+</svg>

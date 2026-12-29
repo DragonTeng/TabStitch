@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 706" width="1152" height="706" font-family="Segoe UI, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>TabStitch · Skill 对话与报告 · 静态评审稿</title>
+<rect x="0" y="0" width="1152" height="706" rx="0" fill="#edeff8" stroke="none"/>
+<text x="26" y="41" font-size="23" fill="#222438" font-weight="700" text-anchor="start">TabStitch   /   Skill v1.0</text>
+<text x="1126" y="40" font-size="14" fill="#616982" font-weight="500" text-anchor="end">对话与报告示例    ·    模拟资料</text>
+<g transform="translate(24 66)">
+<rect x="0" y="0" width="524" height="613" rx="16" fill="#fff" stroke="#e2e4ef"/>
+<text x="21" y="38" font-size="18" fill="#222438" font-weight="700" text-anchor="start">01    在 Agent 中确认范围</text>
+<rect x="0" y="58" width="524" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<rect x="59" y="77" width="444" height="83" rx="11" fill="#f1eeff" stroke="none"/>
+<text x="77" y="102" font-size="14" fill="#6345d7" font-weight="600" text-anchor="start">$tabstitch    ·    tabstitch.research.json</text>
+<text x="77" y="128" font-size="15" fill="#222438" font-weight="400" text-anchor="start">帮我判断断网后能否编辑，以及恢复联网后</text>
+<text x="77" y="149" font-size="15" fill="#222438" font-weight="400" text-anchor="start">如何处理冲突。</text>
+<text x="23" y="197" font-size="16" fill="#6345d7" font-weight="700" text-anchor="start">TabStitch</text>
+<text x="23" y="226" font-size="15" fill="#222438" font-weight="400" text-anchor="start">收到 2 条资料，只有第 1 条带完整链接。</text>
+<rect x="22" y="248" width="480" height="92" rx="10" fill="#f7f8fc" stroke="#e2e4ef"/>
+<text x="39" y="277" font-size="14" fill="#222438" font-weight="600" text-anchor="start">S1     离线编辑指南</text>
+<rect x="374" y="259" width="110" height="24" rx="7" fill="#ddf5ed" stroke="none"/>
+<text x="429" y="276" font-size="12" fill="#10725a" font-weight="600" text-anchor="middle">可申请读取</text>
+<text x="39" y="319" font-size="14" fill="#222438" font-weight="600" text-anchor="start">S2     同步与冲突</text>
+<rect x="374" y="301" width="110" height="24" rx="7" fill="#fff" stroke="none"/>
+<text x="429" y="318" font-size="12" fill="#616982" font-weight="600" text-anchor="middle">仅有元数据</text>
+<text x="23" y="374" font-size="15" fill="#222438" font-weight="400" text-anchor="start">需要读取 S1 的公开正文吗？</text>
+<text x="23" y="399" font-size="15" fill="#616982" font-weight="400" text-anchor="start">也可以只按标题整理目录。</text>
+<rect x="89" y="423" width="414" height="61" rx="12" fill="#f1eeff" stroke="none"/>
+<text x="106" y="448" font-size="15" fill="#222438" font-weight="400" text-anchor="start">读取 S1，S2 保留为待核实。</text>
+<text x="106" y="470" font-size="15" fill="#222438" font-weight="400" text-anchor="start">结果保存到项目的 research 目录。</text>
+<text x="23" y="525" font-size="15" fill="#10725a" font-weight="600" text-anchor="start">已核对 1 / 2 条</text>
+<text x="23" y="553" font-size="14" fill="#222438" font-weight="400" text-anchor="start">已生成第 1 版。补充 S2 的说明后可继续研究。</text>
+<text x="23" y="583" font-size="14" fill="#6345d7" font-weight="600" text-anchor="start">打开 run-001/report.md   ↗</text>
+</g>
+<g transform="translate(568 66)">
+<rect x="0" y="0" width="560" height="613" rx="16" fill="#fff" stroke="#e2e4ef"/>
+<text x="23" y="38" font-size="18" fill="#222438" font-weight="700" text-anchor="start">02    带依据的 Markdown 报告</text>
+<rect x="0" y="58" width="560" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<rect x="23" y="81" width="80" height="24" rx="7" fill="#f1eeff" stroke="none"/>
+<text x="63" y="98" font-size="12" fill="#6345d7" font-weight="600" text-anchor="middle">第 1 版</text>
+<text x="118" y="99" font-size="13" fill="#616982" font-weight="400" text-anchor="start">2 条资料  /  1 条已核对  /  1 条待核实</text>
+<text x="23" y="148" font-size="25" fill="#222438" font-weight="700" text-anchor="start">离线笔记选型</text>
+<text x="23" y="185" font-size="16" fill="#222438" font-weight="600" text-anchor="start">已在线打开过的文档可以离线编辑 [S1]。</text>
+<text x="23" y="211" font-size="15" fill="#616982" font-weight="400" text-anchor="start">多人同时编辑时如何处理冲突，仍缺少正文依据。</text>
+<rect x="23" y="238" width="514" height="36" rx="4" fill="#f7f8fc" stroke="none"/>
+<text x="35" y="262" font-size="14" fill="#616982" font-weight="600" text-anchor="start">问题</text>
+<text x="207" y="262" font-size="14" fill="#616982" font-weight="600" text-anchor="start">可核对的事实</text>
+<text x="452" y="262" font-size="14" fill="#616982" font-weight="600" text-anchor="start">来源</text>
+<text x="35" y="304" font-size="14" fill="#222438" font-weight="400" text-anchor="start">断网后能否编辑</text>
+<text x="207" y="304" font-size="14" fill="#222438" font-weight="400" text-anchor="start">可以，需先在线打开</text>
+<text x="452" y="304" font-size="14" fill="#10725a" font-weight="600" text-anchor="start">S1</text>
+<rect x="23" y="321" width="514" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<text x="35" y="351" font-size="14" fill="#222438" font-weight="400" text-anchor="start">如何处理冲突</text>
+<text x="207" y="351" font-size="14" fill="#222438" font-weight="400" text-anchor="start">待核实</text>
+<text x="452" y="351" font-size="14" fill="#955409" font-weight="600" text-anchor="start">缺正文</text>
+<rect x="23" y="368" width="514" height="1" rx="0" fill="#e2e4ef" stroke="none"/>
+<text x="23" y="411" font-size="16" fill="#222438" font-weight="700" text-anchor="start">建议验证</text>
+<text x="23" y="439" font-size="14" fill="#222438" font-weight="400" text-anchor="start">在两台设备分别离线修改同一段，联网后对照版本历史。</text>
+<text x="23" y="485" font-size="16" fill="#222438" font-weight="700" text-anchor="start">参考资料</text>
+<text x="23" y="519" font-size="14" fill="#6345d7" font-weight="600" text-anchor="start">S1   离线编辑指南  /  离线准备</text>
+<text x="532" y="519" font-size="13" fill="#10725a" font-weight="600" text-anchor="end">已核对正文</text>
+<text x="23" y="551" font-size="14" fill="#616982" font-weight="400" text-anchor="start">S2   同步与冲突  /  sync.example.org</text>
+<text x="532" y="551" font-size="13" fill="#616982" font-weight="500" text-anchor="end">仅元数据</text>
+<text x="23" y="589" font-size="12" fill="#616982" font-weight="400" text-anchor="start">示意数据，不能用作真实产品结论。</text>
+</g>
+</svg>

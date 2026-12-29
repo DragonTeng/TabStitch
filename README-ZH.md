@@ -4,11 +4,13 @@
 
 ## 安装和更新
 
-1. 下载并解压 [TabStitch-v3.4.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.4.0/TabStitch-v3.4.0.zip)，或用 `git clone https://github.com/DragonTeng/TabStitch.git` 克隆仓库。
+v3.5.0 新增「资料集」，可在本机保存、搜索、重开和导出网页。详见[资料集与 Skill 使用指南](docs/collections-and-skill.md)。插件与 [Skill v1.0.0](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-Skill-v1.0.0.zip) 分开提供，可单独使用。
+
+1. 下载并解压 [TabStitch-v3.5.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-v3.5.0.zip)，或用 `git clone https://github.com/DragonTeng/TabStitch.git` 克隆仓库。
 2. 打开 `edge://extensions/` 或 `chrome://extensions/`，启用**开发人员模式**。
 3. 点击**加载解压缩的扩展**，选择直接包含 `manifest.json` 的文件夹。将 TabStitch 固定到工具栏，点击图标打开侧栏。
 
-更新时，将新版文件解压到原安装目录，或在源码目录拉取更新。请一起更新所有脚本和样式。在扩展管理页点击 TabStitch 的重新加载按钮，确认版本显示为 **3.4.0**，再打开侧栏。侧栏右上角的刷新按钮只重新扫描标签。[查看更新日志](CHANGELOG.md)
+更新时，将新版文件解压到原安装目录，或在源码目录拉取更新。请保留完整目录结构，包括插件依赖的 `skills/tabstitch/scripts/format.mjs`。在扩展管理页点击 TabStitch 的重新加载按钮，确认版本显示为 **3.5.0**，再打开侧栏。侧栏右上角的刷新按钮只重新扫描标签。[查看更新日志](CHANGELOG.md)
 
 ## 第一次使用
 
@@ -21,6 +23,12 @@
 按网站分组使用完整主机名，`docs.example.com` 和 `shop.example.com` 会分开处理。若多个已有组都匹配，插件会跳过该站点。
 
 ## 使用指南
+
+### 导入收藏夹
+
+打开 **资料集 → 导入**，选择当前浏览器收藏夹、HTML 书签文件、批量粘贴网址或 JSON 备份。跨浏览器迁移时先从来源浏览器导出 HTML，再在目标浏览器侧栏中选择这个文件。无需把书签全部打开。
+
+勾选目录或单个网页，选择按文件夹、按一级目录或导入指定资料集，检查目标名称和重复数量后确认。默认保留原始标题，集内始终跳过重复项。同名集只追加新网址。详见[图文说明和限制](docs/collections-and-skill.md#导入浏览器收藏夹)。
 
 ### 标签总览
 
@@ -124,11 +132,13 @@
 
 | 场景 | 数据去向 |
 |---|---|
+| 资料集 | 完整网址、标题、目标和个人备注保存在本机 IndexedDB 中。备份含全部内容，研究文件按预览下载，不自动发送。卸载前请先备份。 |
 | 总览、搜索和按网站分组 | 扩展使用标签与标签组权限读取页面标题、网址、窗口和分组信息。本地分组不调用模型。总览可能加载网站图标。 |
 | 保存设置 | API Key、配置、模板、分组偏好和窗口别名保存在 `chrome.storage.local`。扩展没有另行加密密钥。可在 AI 设置中删除配置。 |
 | 增量分析与撤销 | 分析基准保存在当前侧栏内存中。撤销记录在 `chrome.storage.session` 中暂存最近一批相关页面的完整网址、位置和分组信息。 |
 | 在线分析 | 向选定接口发送提示词和身份验证信息。网址字段仅提取主机名，标题和组名会截短。插件不读取网页正文。自定义模板、组名或标题仍可能含有敏感内容。 |
-| 导入和导出 | 点击导入时读取剪贴板。导出会写入组名、颜色、完整网址和导出时间。请避免分享含私有链接或令牌的导出内容。 |
+| 总览中的标签组迁移 | 点击总览的导入时读取剪贴板。导出会写入组名、颜色、完整网址和导出时间。请避免分享含私有链接或令牌的导出内容。 |
+| 收藏夹导入 | 仅直接读取当前浏览器收藏夹时请求可选的 `bookmarks` 权限。浏览器可能提示可读写，插件只调用读取接口，可在导入菜单撤销。HTML 导入无需书签权限。预览和去重在本机完成，不向 AI 发送书签。 |
 
 [扩展清单](manifest.json) 中的 `https://*/*` 允许访问自定义 HTTPS 服务。只有点击生成在线建议后才发起模型请求。停止分析会中断本地请求，已经发送的数据无法收回。
 
@@ -161,6 +171,15 @@ TabStitch/
 ├── sidepanel.html     # 侧栏界面
 ├── sidepanel.css      # 响应式样式与深色模式
 ├── sidepanel.js       # 导航、分析流程和建议预览
+├── collections.js     # 资料集列表、详情及保存流程
+├── collections.css    # 资料集和窄屏布局
+├── collection-store.js  # IndexedDB、判重和并发写入检查
+├── collection-dialog.js # 编辑与导出预览
+├── collection-open.js   # 定位和分批重开
+├── bookmarks.js         # 书签 HTML 解析、目录映射与去重
+├── bookmark-import.js   # 来源、可选权限、目录树与导入预览
+├── skills/tabstitch/  # 独立 Skill，scripts/format.mjs 也是插件运行依赖
+├── checks/            # 浏览器集成测试
 ├── overview.js        # 扫描、搜索、分组管理和迁移
 ├── analysis.js        # 本地分组、提示词、建议校验及执行
 ├── incremental.js     # 增量范围和待执行建议合并

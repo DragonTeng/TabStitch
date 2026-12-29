@@ -4,11 +4,19 @@
 
 ## Install and update
 
-1. Extract [TabStitch-v3.4.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.4.0/TabStitch-v3.4.0.zip) or run `git clone https://github.com/DragonTeng/TabStitch.git`.
+TabStitch v3.5.0 adds local collections. Choose **保存网页** to save links and **资料集** to search, reopen, back up or export a selection. Research exports omit full URLs and notes by default. Review titles and hosts before sharing. See the [standalone Skill](skills/tabstitch/SKILL.md). The two ZIP files can be used independently.
+
+1. Extract [TabStitch-v3.5.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-v3.5.0.zip) or run `git clone https://github.com/DragonTeng/TabStitch.git`.
 2. Open `edge://extensions/` or `chrome://extensions/` and enable **Developer mode**.
 3. Click **Load unpacked**, choose the directory that directly contains `manifest.json` and pin TabStitch to the toolbar. Click the icon to open the side panel.
 
-To update, extract all files into the original installation directory or pull the latest source. Reload TabStitch on the extensions page, check for version **3.4.0** and reopen the panel. The refresh button inside the panel only rescans tabs. [Read the changelog](CHANGELOG.md)
+To update, extract all files into the original installation directory or pull the latest source. Reload TabStitch on the extensions page, check for version **3.5.0** and reopen the panel. The refresh button inside the panel only rescans tabs. [Read the changelog](CHANGELOG.md)
+
+## TabStitch Skill
+
+Download [TabStitch Skill v1.0.0](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-Skill-v1.0.0.zip) separately. Extract the ZIP into `~/.codex/skills/` so that `~/.codex/skills/tabstitch/SKILL.md` exists. Use Node.js 22.7 or later for the bundled scripts.
+
+In a new Codex session, attach a research file from **资料集 → 导出 → 导出给 AI** and ask `$tabstitch` to group sources by topic, identify evidence gaps or update a previous project. Only share the fields needed for the task. A full backup contains private notes and URLs. The scripts work offline. The host agent provides model and web tools.
 
 ## First run
 
@@ -21,6 +29,14 @@ Open two different pages on a site you use, both in the same window. Leave them 
 Hostname matching treats `docs.example.com` and `shop.example.com` separately. The local rule skips a hostname when multiple existing groups match.
 
 ## Usage Guide
+
+### Bookmark import
+
+Choose **资料集 → 导入**. Select the current browser's bookmarks, a UTF-8 HTML bookmark export, one URL per line or a full TabStitch JSON backup. To move links between Edge and Chrome, export HTML from the source browser and open that file in the destination extension.
+
+Expand folders and select individual links or entire branches. Create one collection per folder, combine descendants under each top-level folder, or choose one new or existing collection. Full paths are optional. Check the preview for existing destinations, duplicates and unsupported links. Confirming appends new links without changing prior notes or opening tabs. [Preview screenshot](docs/images/bookmark-tree.png)
+
+Duplicate checks always apply within a destination. To keep only the first occurrence across all destinations, enable **跨资料集也跳过重复网址**. Query strings and fragments are preserved. The limit is 2,000 entries per collection and 30,000 bookmarks per source. Split large imports by folder. Backups follow the separate restore flow.
 
 ### Tab overview
 
@@ -124,11 +140,13 @@ Example merge response moving the contents of G2 into G1 and keeping G1
 
 | Action | Data handling |
 |---|---|
+| Collections | Full URLs, titles, goals and notes stay in IndexedDB. Backups contain the complete collection. Research files use the previewed selection and are not uploaded automatically. Back up before uninstalling. |
 | Overview, search and local grouping | Tab and group permissions allow the extension to read titles, URLs, window and group details. Local grouping makes no model requests. The overview may load site icons. |
 | Save settings | API keys, profiles, templates, grouping preferences and window aliases stay in `chrome.storage.local`. TabStitch applies no additional encryption to keys. Delete a profile in AI settings to remove its saved key. |
 | Incremental analysis and undo | The current panel keeps analysis baselines in memory. Undo temporarily stores full URLs, positions and group details for the last batch in `chrome.storage.session`. |
 | Online analysis | The configured endpoint receives the prompt and authentication information. The extension extracts hostnames from URL fields and truncates titles and group names. It does not read page bodies. Titles, names and custom templates may still contain sensitive information. |
-| Import and export | Clicking import reads the clipboard. Export writes group names, colors, full URLs and export times. Avoid sharing exports containing private links or tokens. |
+| Tab group migration in Overview | Clicking import reads the clipboard. Export writes group names, colors, full URLs and export times. Avoid sharing exports containing private links or tokens. |
+| Bookmark import | Only the direct browser option requests the optional `bookmarks` permission. The browser may describe read and write access. TabStitch reads the tree without altering it. Revoke access with **撤销书签权限** in the import menu. HTML import works without this permission. No bookmarks are sent to AI during import. |
 
 The [manifest](manifest.json) includes `https://*/*` to support custom HTTPS endpoints. Model requests start only when you generate online suggestions. Cancelling stops the local request but cannot recall data already sent.
 
@@ -167,7 +185,15 @@ TabStitch/
 ├── undo.js            # Restore the latest batch of suggestions
 ├── settings.js        # Local configuration and model requests
 ├── ui.js              # Icons, dialogs and feedback
-├── tests/             # Analysis tests
+├── collections.js     # Collection views, capture and restore
+├── collection-store.js # IndexedDB storage and atomic writes
+├── collection-dialog.js # Preview and selective exports
+├── collection-open.js  # Reopen missing URLs
+├── bookmarks.js       # HTML tree and destination mapping
+├── bookmark-import.js # Import controls and preview
+├── skills/tabstitch/  # Skill and shared scripts/format.mjs
+├── checks/            # Browser integration checks
+├── tests/             # Analysis, collections, imports and Skill tests
 ├── docs/images/       # Panel screenshots
 ├── README.md          # Quick start
 ├── CHANGELOG.md       # Bilingual release notes

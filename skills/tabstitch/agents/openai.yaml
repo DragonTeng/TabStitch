@@ -1,0 +1,5 @@
+interface:
+  display_name: "TabStitch"
+  short_description: "整理网页与标签组，生成可核对来源的研究报告并增量更新"
+  brand_color: "#6849DF"
+  default_prompt: "用 $tabstitch 整理这份资料集，先按主题分类并指出哪些问题仍需要正文依据。"

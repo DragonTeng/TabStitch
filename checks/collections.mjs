@@ -1,0 +1,222 @@
+// Run from the repository root. Isolated test profile and intercepted sites only.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright');
+const root = process.env.EXTENSION_DIR || process.cwd(), output = mkdtempSync(join(tmpdir(),'tabstitch-'));
+const profile = join(output,'profile'), errors = [];
+const channel = process.env.BROWSER_CHANNEL || 'msedge';
+let ctx, page;
+console.log('Test artifacts',output);
+const $ = sel => page.locator(sel).first();
+const click = sel => $(sel).click();
+const act = key => click('[data-lib="'+key+'"]');
+const ok = () => click('#lib-ok');
+const close = () => click('#lib-cancel');
+const fill = (key,value) => $('#library-dialog [name='+key+']').fill(value);
+const shot = async name => {
+  await page.screenshot({path:join(output,name+'.png'),animations:'disabled'});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'overflow '+name);
+};
+async function start() {
+  ctx = await chromium.launchPersistentContext(profile,{channel,headless:true,viewport:{width:375,height:810},
+    args:['--disable-extensions-except='+root,'--load-extension='+root]});
+  const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker',{timeout:8000});
+  await ctx.route(/^https?:/,route=>{
+    const url=new URL(route.request().url());
+    if(!url.hostname.endsWith('.test')) return route.abort();
+    return route.fulfill({contentType:'text/html;charset=utf-8',body:'<title>'+
+      (url.hostname==='docs.test'?'离线编辑指南':'同步与冲突')+'</title>'});
+  });
+  page=await ctx.newPage();
+  page.setDefaultTimeout(4000);
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
+  await page.goto(worker.url().replace('background.js','sidepanel.html'));
+  await page.waitForFunction(()=>document.querySelector('#total').textContent!=='–');
+  assert.equal(await page.evaluate(()=>chrome.runtime.getManifest().version),'3.5.0');
+}
+async function exportFile(name) {
+  const wait = page.waitForEvent('download');
+  await ok();
+  const file = await wait;
+  await file.saveAs(join(output,name));
+  return readFileSync(join(output,name),'utf8');
+}
+function checkSkill() {
+  const script = join(process.env.SKILL_DIR || 'skills/tabstitch','scripts/tabstitch.mjs');
+  const project = join(output,'study'), answers = join(output,'evidence.json');
+  const run=(command,file,...args)=>JSON.parse(execFileSync(process.execPath,
+    [script,command,join(output,file+'.research.json'),'--project',project,...args],{encoding:'utf8'}));
+  const source={status:'read',location:'模拟文档',summary:'首次打开时需要网络。'};
+  writeFileSync(answers,JSON.stringify({sources:{S1:source},facts:[{text:source.summary,refs:['S1']}]}));
+  assert.equal(run('build','study','--answers',answers).read,1);
+  assert(run('build','study').unchanged);
+  const {entries}=run('inspect','second');
+  assert.equal(entries[0].reuse.ref,'S1');
+  assert.equal(entries[1].change,'changed');
+  writeFileSync(answers,JSON.stringify({sources:{S2:{...source,summary:'冲突时保留两份副本。'}},
+    facts:[{text:source.summary,refs:['S1']},{text:'冲突有副本。',refs:['S2']}]}));
+  const result=run('build','second','--answers',answers);
+  assert.equal(result.read,2);
+  const report=readFileSync(join(result.folder,'report.md'),'utf8');
+  assert(report.includes('[S1]')&&report.includes('[S2]')&&!report.includes('PRIVATE'));
+  console.log('PASS actual extension files → Skill → incremental report');
+}
+try {
+  await start();
+  for (const url of ['https://docs.test/offline','https://sync.test/help#conflicts','https://docs.test/offline']) {
+    const tab = await ctx.newPage();
+    await tab.goto(url);
+  }
+  await page.evaluate(async()=>{
+    const tabIds=(await chrome.tabs.query({})).filter(t=>t.url.includes('.test/')).map(t=>t.id);
+    const groupId=await chrome.tabs.group({tabIds});
+    await chrome.tabGroups.update(groupId,{title:'离线笔记选型'});
+  });
+  await click('#btn-scan');
+  await click('[data-list=groups]');
+  await click('.group [data-save-groups]');
+  await fill('goal','哪种方案可以离线编辑？');
+  assert.match(await $('#lib-count').innerText(),/新增 2 页.*本批重复 1/);
+  await shot('save');
+  await ok();
+  await click('#saved-link button');
+  await $('[data-item]').waitFor();
+  assert.equal(await page.locator('[data-item]').count(),2);
+  await click('[data-item]');
+  await fill('note','仅本地保留 PRIVATE_NOTE');
+  await ok();
+  await $('.lib-item .lib-note').waitFor();
+  await act('capture');
+  await $('#lib-paste').fill('https://docs.test/offline\nhttps://team.test/notes?key=PRIVATE_KEY\nfile:///bad');
+  assert.match(await $('#lib-count').innerText(),/新增 1 页/);
+  await ok();
+  await page.locator('[data-item]').nth(2).waitFor();
+  await shot('detail');
+  await act('back');
+  await act('new');
+  await fill('name','离线笔记选型');
+  await ok();
+  await page.getByText(/资料集名称已存在/).waitFor();
+  await fill('name','空白研究');
+  await ok();
+  await page.getByText('这个资料集还是空的').waitFor();
+  await act('edit');
+  await act('delete');
+  await ok();
+  await $('[data-enter]').waitFor();
+  await $('#lib-search').fill('PRIVATE_NOTE');
+  await shot('list');
+  await click('[data-enter]');
+  await act('select');
+  await click('#lib-all');
+  await page.locator('[data-pick]').nth(2).uncheck();
+  await act('export');
+  const base = await $('#lib-output').inputValue();
+  assert(!base.includes('https:')&&!base.includes('PRIVATE')&&!base.includes('goal'));
+  await click('#share-goal');
+  await click('#url-0');
+  await shot('share');
+  const research = JSON.parse(await exportFile('study.research.json'));
+  assert.equal(research.items.length,2);
+  assert.equal(research.items[0].url,'https://docs.test/offline');
+  assert(!research.items[1].url&&!JSON.stringify(research).includes('PRIVATE'));
+  await close();
+  await act('export');
+  await click('#share-goal');
+  await click('#url-0');
+  await click('#url-1');
+  await exportFile('second.research.json');
+  await close();
+  checkSkill();
+  await act('select');
+  await act('export');
+  await $('#lib-format').selectOption('markdown');
+  assert(!(await exportFile('links.md')).includes('PRIVATE_NOTE'));
+  await act('export');
+  await $('#lib-format').selectOption('backup');
+  const backup=JSON.parse(await exportFile('test.backup.json'));
+  assert.equal(backup.items.length,3);
+  assert(backup.items[0].note.includes('PRIVATE_NOTE'));
+  console.log('PASS capture + search + scoped exports');
+  await ctx.close();
+  await start();
+  await click('#step4');
+  await click('[data-enter]');
+  await page.locator('[data-item]').nth(2).waitFor();
+  await act('capture');
+  await $('#lib-paste').fill('https://docs.test/offline');
+  assert(await $('#lib-ok').isDisabled());
+  await close();
+  await click('#lib-leave');
+  const peer=await ctx.newPage();
+  peer.setDefaultTimeout(4000);
+  await peer.goto(page.url());
+  await peer.click('#step4');
+  await peer.click('[data-enter]');
+  await act('edit');
+  await fill('goal','local draft');
+  await peer.click('[data-lib=edit]');
+  await peer.fill('[name=goal]','remote edit');
+  await peer.click('#lib-ok');
+  await $('#lib-conflict').waitFor();
+  await ok();
+  await page.getByText(/另一窗口已更新或删除/).waitFor();
+  assert.equal(await $('[name=goal]').inputValue(),'local draft');
+  await close();
+  await click('#lib-leave');
+  await page.getByText('remote edit').waitFor();
+  await peer.close();
+  const changing=await ctx.newPage();
+  await changing.goto('https://docs.test/old');
+  await act('capture');
+  await click('[data-lib=pick-all]');
+  await changing.goto('https://docs.test/changed');
+  await ok();
+  await page.getByText(/选中的标签已关闭或变化/).waitFor();
+  await act('review-again');
+  await page.getByText(/变化的网页已取消勾选/).waitFor();
+  await close();
+  await changing.close();
+  console.log('PASS duplicate-only + concurrent edit + navigation guard');
+  await page.setViewportSize({width:280,height:680});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.lib-title')).color==='rgb(239, 239, 251)');
+  await shot('narrow');
+  await act('open');
+  await ok();
+  await page.waitForSelector('#library-dialog',{state:'hidden'});
+  await act('open');
+  await page.getByText('这些网页均已打开').waitFor();
+  await close();
+  await page.waitForFunction(async()=> (await chrome.tabs.query({})).filter(t=>t.url.includes('.test/')).length===3);
+  await act('back');
+  await $('#backup-picker').setInputFiles(join(output,'study.research.json'));
+  await page.getByText(/仅可恢复完整 JSON/).waitFor();
+  await $('#backup-picker').setInputFiles(join(output,'test.backup.json'));
+  await ok();
+  await page.getByText('离线笔记选型（副本）',{exact:true}).waitFor();
+  await act('select');
+  await click('[data-pick]');
+  await act('remove');
+  await ok();
+  await page.waitForFunction(()=>document.querySelectorAll('[data-item]').length===2);
+  await act('edit');
+  await act('delete');
+  await ok();
+  await $('[data-enter]').waitFor();
+  assert.equal(await page.locator('[data-enter]').count(),1);
+  await click('[data-enter]');
+  await page.locator('[data-item]').nth(2).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('PASS restart + reopen + restore + remove + delete',channel);
+} catch(e) {
+  if (page && !page.isClosed()) {
+    console.log((await page.locator('body').ariaSnapshot()).slice(-950));
+    await page.screenshot({path:join(output,'failure.png')});
+  }
+  throw e;
+} finally { await ctx?.close(); }

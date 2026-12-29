@@ -1,6 +1,6 @@
 # TabStitch
 
-[下载 v3.4.0 · Download ZIP](https://github.com/DragonTeng/TabStitch/releases/download/v3.4.0/TabStitch-v3.4.0.zip) · [更新日志 · Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/DragonTeng/TabStitch/releases)
+[浏览器插件 v3.5.0 · Extension ZIP](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-v3.5.0.zip) · [Skill v1.0.0 · Skill ZIP](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-Skill-v1.0.0.zip) · [更新日志 · Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/DragonTeng/TabStitch/releases)
 
 在 Edge 或 Chrome 侧栏中搜索标签、清理重复页、整理分组。**按网站分组无需 API Key**。也可以让 AI 按项目或用途提出建议，预览后再执行。
 
@@ -14,7 +14,21 @@ Search tabs, review duplicates and organize groups in the Edge or Chrome side pa
 
 截图使用测试页面和模拟建议。Screenshots use sample tabs and simulated suggestions.
 
-## 3.4.0 新功能 · What's new
+## TabStitch v3.5.0 + Skill v1.0.0
+
+**资料集 → 导入** 可从当前浏览器读取收藏夹，也可导入 Edge、Chrome 导出的 HTML 书签文件。勾选文件夹或单条链接后，可按文件夹建集、按一级目录合并或追加到指定资料集。确认前会预览重复项与新增数量。[查看导入步骤和截图](docs/collections-and-skill.md#导入浏览器收藏夹)
+
+Import bookmarks from the current browser with optional permission, or use an HTML export without granting access. Preview folder mapping and duplicates before saving to local collections. [English instructions](README-EN.md#bookmark-import)
+
+| 资料集 · Collections | 导入预览 · Import preview | 导出给 AI · Research export |
+| :---: | :---: | :---: |
+| ![资料集](docs/images/collections.png) | ![书签目录和重复预览](docs/images/bookmark-tree.png) | ![逐页选择分享字段](docs/images/collection-export.png) |
+
+**TabStitch Skill** 是可选的独立下载。将 [Skill ZIP](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-Skill-v1.0.0.zip) 解压到 `~/.codex/skills/`，确认存在 `tabstitch/SKILL.md`。在新会话中附上「导出给 AI」的研究文件，输入「`$tabstitch` 按主题整理资料并列出待核实的问题」。[使用指南](docs/collections-and-skill.md)
+
+The optional [Skill](README-EN.md#tabstitch-skill) accepts research exports, legacy tab group JSON and URL lists. Use it with an agent for source-based reports and incremental updates.
+
+## AI 整理 · AI organization
 
 - [增量分析](README-ZH.md#增量分析) 默认开启。刷新后可看到本次要分析的页面数，没有变化时不请求模型。[查看示例](docs/images/incremental.png)
 - [撤销上次整理](README-ZH.md#撤销上次整理) 可预览并恢复最近一次执行的建议。关闭的页面只能重新打开原网址。[查看示例](docs/images/undo.png)
@@ -23,7 +37,7 @@ Search tabs, review duplicates and organize groups in the Edge or Chrome side pa
 
 ## 快速开始
 
-1. 下载并解压 [TabStitch-v3.4.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.4.0/TabStitch-v3.4.0.zip)，或使用下方 Git 命令克隆项目。无需构建。
+1. 下载并解压 [TabStitch-v3.5.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-v3.5.0.zip)，或使用下方 Git 命令克隆项目。无需构建。
 2. 打开 `edge://extensions/` 或 `chrome://extensions/`，开启**开发人员模式**，点击**加载解压缩的扩展**，选择包含 `manifest.json` 的目录。
 3. 在同一窗口打开同一网站的两个未分组网页，点击工具栏上的 TabStitch 图标。选择 **AI 整理 → 整理未分组 → 按网站 → 生成本地建议**。
 4. 在**建议**页检查标签和组名，点击**执行所选**。已安装的用户更新源码后，在扩展管理页重新加载即可。
@@ -34,7 +48,7 @@ Search tabs, review duplicates and organize groups in the Edge or Chrome side pa
 git clone https://github.com/DragonTeng/TabStitch.git
 ```
 
-1. Extract [TabStitch-v3.4.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.4.0/TabStitch-v3.4.0.zip) or clone the repository. No build step is required.
+1. Extract [TabStitch-v3.5.0.zip](https://github.com/DragonTeng/TabStitch/releases/download/v3.5.0/TabStitch-v3.5.0.zip) or clone the repository. No build step is required.
 2. Open `edge://extensions/` or `chrome://extensions/`, enable **Developer mode**, choose **Load unpacked** and select the directory containing `manifest.json`.
 3. Open two ungrouped pages with the same hostname in one window. In the TabStitch panel, choose **AI 整理 → 整理未分组 → 按网站 → 生成本地建议**.
 4. Review the proposed group, edit its name if needed and click **执行所选** to apply the selected actions.
@@ -46,6 +60,8 @@ git clone https://github.com/DragonTeng/TabStitch.git
 Review the prompt before online analysis. Group exports copy full URLs to the clipboard. See [data and permissions](README-EN.md#data-and-permissions).
 
 ## 开发 · Development
+
+[资料集 v3.5.0 与 Skill v1.0 使用指南](docs/collections-and-skill.md) · [产品探索计划](docs/exploration/README.md) · [Skill](skills/tabstitch/SKILL.md)
 
 [开发与测试](README-ZH.md#开发与测试) · [Development and testing](README-EN.md#development-and-testing)
 
